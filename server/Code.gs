@@ -5,7 +5,7 @@
  * भूमिका: SDPO = मुख्य प्रशासक (सर्व अधिकार) • SDPOV = SDPO अधिकारी (सर्व पाहणे) •
  *         PS = पो.स्टे. क्राईम रायटर (स्वतःचे पो.स्टे.) • PSV = पो.स्टे. अधिकारी (स्वतःचे पो.स्टे. फक्त पाहणे)
  */
-var VERSION = '10.31.0';
+var VERSION = '10.32.0';
 /** स्वतःचे ॲप (GitHub Pages). जुनी Apps Script लिंक उघडली तर इथे पाठवले जाते. LINKS शीटमधील B5 ने बदलता येते. */
 var WEB_DEF = '';
 var PS_LIST = ['BELA', 'BORI', 'MIDC'];
@@ -1294,13 +1294,27 @@ function docPdf_(who, p) {
 }
 /** Google Docs नमुने वापरण्यापूर्वी एकदा हे चालवा (परवानगीसाठी) */
 function authorizeDocs() { var d = DocumentApp.create('Pending App परवानगी तपासणी'); DriveApp.getFileById(d.getId()).setTrashed(true); return 'ok'; }
-/** बॅकअप: संपूर्ण Sheet ची प्रत "Pending App Backup" फोल्डरमध्ये (v10.29: सर्वात नवीन 16 फाइल = दोन्ही Sheets च्या शेवटच्या 8 प्रती ठेवल्या जातात) */
+/** बॅकअप: दोन्ही Sheets ची Excel (.xlsx) प्रत "Pending App Backup" फोल्डरमध्ये. सर्वात नवीन 16 फाइल (प्रत्येक Sheet च्या 8) ठेवल्या जातात.
+ * v10.32: Google Sheet ची प्रत बनवली तर त्याला जोडलेल्या Apps Script ची प्रतही बनते (Apps Script यादीत अनेक "MCR" प्रोजेक्ट);
+ * म्हणून आता Excel फाइल. Excel बॅकअप यशस्वी झाल्यावर फोल्डरमधील जुन्या Google Sheet प्रती (व त्यांचे प्रोजेक्ट) trash मध्ये. */
 function weeklyBackup() {
   var it = DriveApp.getFoldersByName('Pending App Backup'), f = it.hasNext() ? it.next() : DriveApp.createFolder('Pending App Backup'), day = today_(), n = 0, err = [];
   var ids = [ss_().getId()], nid = props_().getProperty('NT_SHEET'); if (nid && ids.indexOf(nid) < 0) ids.push(nid);
-  ids.forEach(function (id) { try { var file = DriveApp.getFileById(id); file.makeCopy(file.getName() + ' बॅकअप ' + day, f); n++; } catch (e) { err.push(String((e && e.message) || e)); } });
-  if (n === ids.length) { var files = [], fi = f.getFiles(); while (fi.hasNext()) files.push(fi.next());
-    files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(16).forEach(function (x) { x.setTrashed(true); }); }
+  var XL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  ids.forEach(function (id) {
+    try {
+      var name = DriveApp.getFileById(id).getName();
+      var r = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + id + '/export?format=xlsx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200) throw new Error(name + ': Excel तयार झाली नाही (' + r.getResponseCode() + ')');
+      f.createFile(r.getBlob().setName(name + ' बॅकअप ' + day + '.xlsx').setContentType(XL)); n++;
+    } catch (e) { err.push(String((e && e.message) || e)); }
+  });
+  if (n === ids.length) {
+    var files = [], fi = f.getFiles(); while (fi.hasNext()) files.push(fi.next());
+    var old = files.filter(function (x) { return x.getMimeType() === MimeType.GOOGLE_SHEETS; }), xl = files.filter(function (x) { return x.getMimeType() !== MimeType.GOOGLE_SHEETS; });
+    old.forEach(function (x) { try { x.setTrashed(true); } catch (e) { } });
+    xl.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(16).forEach(function (x) { try { x.setTrashed(true); } catch (e) { } });
+  }
   if (n) props_().setProperty('LAST_BACKUP', now_());
   props_().setProperty('BACKUP_ERR', err.join(' | ').slice(0, 300));
   if (n < ids.length) throw new Error('बॅकअप अपूर्ण: ' + err.join(' | '));
