@@ -5,7 +5,7 @@
  * भूमिका: SDPO = मुख्य प्रशासक (सर्व अधिकार) • SDPOV = SDPO अधिकारी (सर्व पाहणे) •
  *         PS = पो.स्टे. क्राईम रायटर (स्वतःचे पो.स्टे.) • PSV = पो.स्टे. अधिकारी (स्वतःचे पो.स्टे. फक्त पाहणे)
  */
-var VERSION = '10.32.0';
+var VERSION = '10.33.0';
 /** स्वतःचे ॲप (GitHub Pages). जुनी Apps Script लिंक उघडली तर इथे पाठवले जाते. LINKS शीटमधील B5 ने बदलता येते. */
 var WEB_DEF = '';
 var PS_LIST = ['BELA', 'BORI', 'MIDC'];
@@ -658,7 +658,7 @@ function getData(t, fresh) {
     psList: PS_LIST, psMr: b.ps, types: TYPES, cols: COLS, rows: rows, log: log,
     today: today_(), now: now_(), ccReason: CC_REASON, reasons: reasons_(), adc: adc_(), codes: CODES, codeOrder: CODE_ORDER, closeAd: CLOSE_AD,
     office: b.office, brand: b, mob: myMob, iomr: myMr, ios: myIos, heads: heads_(), bhag: bhagRules_(), oldG: OLD_G,
-    bk: who.admin ? { last: props_().getProperty('LAST_BACKUP') || '', daily: props_().getProperty('BACKUP_DAILY') === '1' ? 1 : 0 } : null, roles: ROLE, url: appUrl_(), web: webUrl_(), users: who.admin ? usersPub_() : null, sec: who.admin ? secRecent_() : null,
+    bk: who.admin ? { last: props_().getProperty('LAST_BACKUP') || '', daily: props_().getProperty('BACKUP_MONTHLY') === '1' ? 1 : 0 } : null, roles: ROLE, url: appUrl_(), web: webUrl_(), users: who.admin ? usersPub_() : null, sec: who.admin ? secRecent_() : null,
     places: myPlaces, kalams: cfg_('kalams', KALAMS_DEF), ughad: cfg_('ughad', null), kalamsReq: KALAMS_REQ, subs: cfg_('subs', SUBS_DEF), letters: letters_(), hsec: cfg_('hsec', HSEC_DEF), ltdoc: cfg_('ltdoc', {}), krules: cfg_('krules', []), hok: cfg_('hok', {}), delKinds: DEL_KINDS, rankw: Object.assign({}, RANKW_DEF, cfg_('rankw', {})), nkl: Object.assign({}, NKL_DEF_, cfg_('nkl', {})), adr: (function () { var a = cfg_('adr', null); return a && a.length ? a : ADR_DEF_; })()
   };
 }
@@ -780,12 +780,12 @@ function settingAct_(who, action, p) {
   }
   if (action === 'backup') {
     var on = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'weeklyBackup'; });
-    if (p.on) { on.forEach(function (t) { ScriptApp.deleteTrigger(t); }); ScriptApp.newTrigger('weeklyBackup').timeBased().everyDays(1).atHour(23).create(); props_().setProperty('BACKUP_DAILY', '1'); }
-    if (p.on === 0) { on.forEach(function (t) { ScriptApp.deleteTrigger(t); }); props_().deleteProperty('BACKUP_DAILY'); }
+    if (p.on) { on.forEach(function (t) { ScriptApp.deleteTrigger(t); }); backupTrig_(); }
+    if (p.on === 0) { on.forEach(function (t) { ScriptApp.deleteTrigger(t); }); props_().deleteProperty('BACKUP_DAILY'); props_().deleteProperty('BACKUP_MONTHLY'); }
     if (p.now) weeklyBackup();
     var st = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'weeklyBackup'; });
-    if (p.on !== undefined || p.now) log_(who, '', '', 'सेटिंग्ज', 'बॅकअप', p.now ? 'आत्ता बॅकअप' : st ? 'रोजचा बॅकअप चालू' : 'बॅकअप बंद');
-    return { backup: { on: st, daily: st && props_().getProperty('BACKUP_DAILY') === '1' ? 1 : 0, last: props_().getProperty('LAST_BACKUP') || '', err: props_().getProperty('BACKUP_ERR') || '' } };
+    if (p.on !== undefined || p.now) log_(who, '', '', 'सेटिंग्ज', 'बॅकअप', p.now ? 'आत्ता बॅकअप' : st ? 'मासिक बॅकअप चालू (5 तारखेला)' : 'बॅकअप बंद');
+    return { backup: { on: st, daily: st && props_().getProperty('BACKUP_MONTHLY') === '1' ? 1 : 0, last: props_().getProperty('LAST_BACKUP') || '', err: props_().getProperty('BACKUP_ERR') || '' } };
   }
   if (action === 'brand') {
     var cur = getSet_('brand', null) || {}, nb = {};
@@ -1294,10 +1294,20 @@ function docPdf_(who, p) {
 }
 /** Google Docs नमुने वापरण्यापूर्वी एकदा हे चालवा (परवानगीसाठी) */
 function authorizeDocs() { var d = DocumentApp.create('Pending App परवानगी तपासणी'); DriveApp.getFileById(d.getId()).setTrashed(true); return 'ok'; }
-/** बॅकअप: दोन्ही Sheets ची Excel (.xlsx) प्रत "Pending App Backup" फोल्डरमध्ये. सर्वात नवीन 16 फाइल (प्रत्येक Sheet च्या 8) ठेवल्या जातात.
+/** v10.33: बॅकअप महिन्यातून एकदा, 5 तारखेला रात्री 11 च्या सुमारास (जुना रोजचा trigger पहिल्या धावेला आपोआप बदलतो) */
+function backupTrig_() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'weeklyBackup') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('weeklyBackup').timeBased().onMonthDay(5).atHour(23).create();
+  props_().setProperty('BACKUP_MONTHLY', '1'); props_().deleteProperty('BACKUP_DAILY');
+}
+/** बॅकअप: दोन्ही Sheets ची Excel (.xlsx) प्रत "Pending App Backup" फोल्डरमध्ये. सर्वात नवीन 24 फाइल (प्रत्येक Sheet च्या 12 महिन्यांच्या) ठेवल्या जातात.
  * v10.32: Google Sheet ची प्रत बनवली तर त्याला जोडलेल्या Apps Script ची प्रतही बनते (Apps Script यादीत अनेक "MCR" प्रोजेक्ट);
  * म्हणून आता Excel फाइल. Excel बॅकअप यशस्वी झाल्यावर फोल्डरमधील जुन्या Google Sheet प्रती (व त्यांचे प्रोजेक्ट) trash मध्ये. */
-function weeklyBackup() {
+function weeklyBackup(e) {
+  if (e && e.triggerUid) { // आपोआप (trigger) धाव: जुना रोजचा trigger असल्यास मासिक करा; 5 तारखेलाच बॅकअप
+    if (props_().getProperty('BACKUP_MONTHLY') !== '1') backupTrig_();
+    if (+today_().slice(8, 10) !== 5) return;
+  }
   var it = DriveApp.getFoldersByName('Pending App Backup'), f = it.hasNext() ? it.next() : DriveApp.createFolder('Pending App Backup'), day = today_(), n = 0, err = [];
   var ids = [ss_().getId()], nid = props_().getProperty('NT_SHEET'); if (nid && ids.indexOf(nid) < 0) ids.push(nid);
   var XL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -1313,7 +1323,7 @@ function weeklyBackup() {
     var files = [], fi = f.getFiles(); while (fi.hasNext()) files.push(fi.next());
     var old = files.filter(function (x) { return x.getMimeType() === MimeType.GOOGLE_SHEETS; }), xl = files.filter(function (x) { return x.getMimeType() !== MimeType.GOOGLE_SHEETS; });
     old.forEach(function (x) { try { x.setTrashed(true); } catch (e) { } });
-    xl.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(16).forEach(function (x) { try { x.setTrashed(true); } catch (e) { } });
+    xl.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(24).forEach(function (x) { try { x.setTrashed(true); } catch (e) { } });
   }
   if (n) props_().setProperty('LAST_BACKUP', now_());
   props_().setProperty('BACKUP_ERR', err.join(' | ').slice(0, 300));
