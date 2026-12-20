@@ -5,7 +5,7 @@
  * भूमिका: SDPO = मुख्य प्रशासक (सर्व अधिकार) • SDPOV = SDPO अधिकारी (सर्व पाहणे) •
  *         PS = पो.स्टे. क्राईम रायटर (स्वतःचे पो.स्टे.) • PSV = पो.स्टे. अधिकारी (स्वतःचे पो.स्टे. फक्त पाहणे)
  */
-var VERSION = '10.33.0';
+var VERSION = '10.34.0';
 /** स्वतःचे ॲप (GitHub Pages). जुनी Apps Script लिंक उघडली तर इथे पाठवले जाते. LINKS शीटमधील B5 ने बदलता येते. */
 var WEB_DEF = '';
 var PS_LIST = ['BELA', 'BORI', 'MIDC'];
@@ -277,8 +277,10 @@ function doPost(e) {
   try {
     var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!API.hasOwnProperty(b.fn)) throw new Error('चुकीची विनंती');
-    var out = JSON.stringify({ ok: true, d: API[b.fn].apply(null, b.args || []) });
-    if (out.length > 200000) return ContentService.createTextOutput(JSON.stringify({ ok: true, z: 1, d: Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(out, 'application/json')).getBytes()) })).setMimeType(ContentService.MimeType.JSON);
+    var res = { ok: true, d: API[b.fn].apply(null, b.args || []) }, nt = b.fn === 'getData' ? renewTok_((b.args || [])[0]) : '';
+    if (nt) res.nt = nt;
+    var out = JSON.stringify(res);
+    if (out.length > 200000) return ContentService.createTextOutput(JSON.stringify({ ok: true, z: 1, nt: nt || undefined, d: Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(out, 'application/json')).getBytes()) })).setMimeType(ContentService.MimeType.JSON);
     return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return json_({ ok: false, e: (err && err.message) || String(err) });
@@ -482,9 +484,22 @@ function secret_() {
   return s;
 }
 function sign_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, secret_())); }
-function makeToken_(id, u, days) {
-  var body = Utilities.base64EncodeWebSafe(JSON.stringify({ u: id, v: u.v, e: new Date().getTime() + days * 864e5 }), Utilities.Charset.UTF_8);
+/* v10.34: "लक्षात ठेवा" = 90 दिवस, आणि ॲप वापरत राहिल्यास आपोआप वाढते (वापर चालू असेपर्यंत logout नाही).
+   पासवर्ड बदलला / रीसेट / "सर्व ठिकाणांहून लॉगआउट" केल्यास (u.v बदलते) सर्व टोकन लगेच रद्द होतात. */
+var TOKEN_DAYS = 90;
+function makeToken_(id, u, days, rem) {
+  var o = { u: id, v: u.v, e: new Date().getTime() + days * 864e5 }; if (rem) o.r = 1;
+  var body = Utilities.base64EncodeWebSafe(JSON.stringify(o), Utilities.Charset.UTF_8);
   return body + '.' + sign_(body);
+}
+/* वैध "लक्षात ठेवा" टोकनची मुदत 60 दिवसांपेक्षा कमी उरल्यास नवीन 90 दिवसांचे टोकन (जुने 7 दिवसांचे टोकनही) */
+function renewTok_(t) {
+  try {
+    auth_(t); t = String(t); var d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(t.slice(0, t.indexOf('.')))).getDataAsString('UTF-8'));
+    var left = d.e - new Date().getTime();
+    if (!(d.r || left > 1.5 * 864e5) || left > 60 * 864e5) return '';
+    var u = users_()[d.u]; return u ? makeToken_(d.u, u, TOKEN_DAYS, true) : '';
+  } catch (e) { return ''; }
 }
 function auth_(t) {
   t = String(t || ''); var i = t.indexOf('.');
@@ -502,7 +517,7 @@ function usersPub_() {
   return Object.keys(U).sort().map(function (id) { var u = U[id]; return { id: id, name: u.name, post: u.post || '', mob: u.mob || '', role: u.role, ps: u.ps || '', on: !!u.on, init: u.init || '' }; });
 }
 
-/** लॉगिन: यूजर आयडी + पासवर्ड. remember = 30 दिवस, नाहीतर 1 दिवस */
+/** लॉगिन: यूजर आयडी + पासवर्ड. remember = 90 दिवस (वापरात आपोआप वाढते), नाहीतर 1 दिवस */
 /* v10.8: SDPO साठी दुसरी पायरी. गुप्त कोड लावला असेल तर नवीन (विश्वास न ठेवलेल्या) फोन / संगणकावर पासवर्डनंतर तो कोडही लागतो.
    कोड बरोबर दिल्यावर त्या फोनला "विश्वासू" टोकन (dt) मिळते; पासवर्ड रीसेट / सर्व ठिकाणांहून लॉगआउट केल्यावर सर्व टोकन रद्द. */
 function devTok_(id, u) { return sign_('dev|' + id + '|' + (u.dk || 0) + '|' + ((u.c2 || {}).s || '')); }
@@ -531,8 +546,8 @@ function login(id, pw, remember, dev, dt, code) {
   if (!u.it) { try { u.it = HASH_N; u.hash = hash2_(u.salt, pw, HASH_N); saveUsers_(U); } catch (e) {} } // जुना hash → नवीन (पासवर्ड तोच, token रद्द होत नाहीत)
   var night = secNight_();
   secDevice_(id, dev, night);
-  secLog_(id, 'LOGIN', (remember ? '7 दिवस' : '1 दिवस') + (dev ? ' • ' + dev : '') + (night ? ' • रात्री' : ''));
-  return { token: makeToken_(id, u, remember ? 7 : 1), id: id, init: !!u.init, dt: u.c2 ? devTok_(id, u) : '' };
+  secLog_(id, 'LOGIN', (remember ? 'लक्षात ठेवा' : '1 दिवस') + (dev ? ' • ' + dev : '') + (night ? ' • रात्री' : ''));
+  return { token: makeToken_(id, u, remember ? TOKEN_DAYS : 1, !!remember), id: id, init: !!u.init, dt: u.c2 ? devTok_(id, u) : '' };
 }
 
 function webUrl_() { var w = props_().getProperty('WEB_URL'); return w === 'off' || /github.io/i.test(String(w || '')) ? '' : (w || WEB_DEF); }
@@ -716,7 +731,7 @@ function settingAct_(who, action, p) {
     setPw_(u, pw); delete u.init; saveUsers_(U);
     log_(who, '', '', 'पासवर्ड बदल', whoName_(who), '');
     secLog_(who.id, 'PWCHANGE', '');
-    return { token: makeToken_(who.id, u, p.remember ? 7 : 1) };
+    return { token: makeToken_(who.id, u, p.remember ? TOKEN_DAYS : 1, !!p.remember) };
   }
   if (action === 'my2fa') { // v10.8: स्वतःचा गुप्त कोड लावणे / बदलणे / बंद करणे (फक्त SDPO; चालू पासवर्ड लागतो)
     adminOnly_(who);
