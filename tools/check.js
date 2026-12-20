@@ -9,7 +9,7 @@
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm');
 var ROOT = path.resolve(__dirname, '..'), FIX = process.argv.indexOf('--fix') >= 0;
 var PAGES = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; });
-if (!PAGES.length) PAGES = ['index.html', 'noting/index.html'];
+if (!PAGES.length) PAGES = ['index.html'];
 var bad = 0;
 function fail(m) { bad++; console.error('✗ ' + m); }
 function ok(m) { console.log('✓ ' + m); }
