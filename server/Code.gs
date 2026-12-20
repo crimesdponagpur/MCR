@@ -5,7 +5,7 @@
  * भूमिका: SDPO = मुख्य प्रशासक (सर्व अधिकार) • SDPOV = SDPO अधिकारी (सर्व पाहणे) •
  *         PS = पो.स्टे. क्राईम रायटर (स्वतःचे पो.स्टे.) • PSV = पो.स्टे. अधिकारी (स्वतःचे पो.स्टे. फक्त पाहणे)
  */
-var VERSION = '10.30.0';
+var VERSION = '10.31.0';
 /** स्वतःचे ॲप (GitHub Pages). जुनी Apps Script लिंक उघडली तर इथे पाठवले जाते. LINKS शीटमधील B5 ने बदलता येते. */
 var WEB_DEF = '';
 var PS_LIST = ['BELA', 'BORI', 'MIDC'];
@@ -273,7 +273,7 @@ function doGet(e) {
 }
 /** स्वतःच्या ॲपसाठी API: { fn, args } → { ok, d } किंवा { ok:false, e } */
 function doPost(e) {
-  var API = { brand: brand, login: login, getData: getData, act: act, ntGet: ntGet, ntAct: ntAct, ntFile: ntFile, nfGet: nfGet, nfAct: nfAct, nfFile: nfFile };
+  var API = { brand: brand, login: login, getData: getData, act: act, ntGet: ntGet, ntAct: ntAct }; // v10.31: Noting ॲप काढले (ntFile, nfGet, nfAct, nfFile काढले)
   try {
     var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!API.hasOwnProperty(b.fn)) throw new Error('चुकीची विनंती');
@@ -1592,17 +1592,6 @@ function ntSchema_() {
   try { NT_SCH_CACHE = JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8')); } catch (e) { return null; }
   return NT_SCH_CACHE;
 }
-/** Noting ची Excel (नमुना किंवा बंद महिन्याची) base64 मध्ये */
-function ntFile(t, ym) {
-  var who = auth_(t);
-  if (!who.all) throw new Error('फक्त SDPO कार्यालय');
-  var P = PropertiesService.getScriptProperties(), id = P.getProperty(ym === 'PS' ? 'NT_PTPL' : 'NT_TPL');
-  if (ym === 'PS') { if (!id) throw new Error('PS Noting ची Excel नमुना फाइल अजून जोडलेली नाही.'); }
-  else if (ym) { var m = ntRead_('NMON', NT_MON).filter(function (r) { return r[0] === ym && r[4]; })[0]; if (m) id = m[4]; }
-  if (!id) throw new Error('Noting ची Excel फाइल अजून जोडलेली नाही. Noting → सेटिंग्ज मध्ये जोडा.');
-  var f = DriveApp.getFileById(id);
-  return { name: f.getName(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
-}
 function ntUpsert_(name, cols, keyFn, list) {
   var sh = ntSh_(name), data = ntRead_(name, cols), idx = {};
   data.forEach(function (r, i) { idx[keyFn(r)] = i; });
@@ -1987,219 +1976,3 @@ var NKL_DEF_ = { r: ['शिक्षा', 'निर्दोष मुक्�
 
 /* v7.25: मर्ग (AD) साठी प्रलंबित कारणांची वेगळी यादी (सेटिंग्ज → मर्ग कारणे) */
 var ADR_DEF_ = ['तपास सुरू', 'पोस्टमार्टम (PM) रिपोर्ट अप्राप्त', 'सिए रिपोर्ट अप्राप्त', 'व्हिसेरा / FSL अहवाल अप्राप्त', 'साक्षीदारांचे बयान नोंदवणे बाकी', 'मृताच्या नातेवाईकांचा जबाब बाकी', 'घटनास्थळ पंचनामा / निरीक्षण बाकी', 'मृताची ओळख पटवणे बाकी', 'वाहन / आरटीओ निरीक्षण अहवाल बाकी', 'न्यायालयीन / कार्यकारी दंडाधिकारी चौकशी बाकी', 'अ/ब/क फायनल बाकी', 'निर्गतीबाबत अहवाल बाकी'];
-
-/* =====================================================================
- * Noting ॲप (वेगळे ॲप, /noting/): Excel सारखी पत्रके, पो.स्टे. आपापल्या चौकटी भरतात
- * नमुना Excel = ntAct 'tpl' (NT_TPL) • भरलेले आकडे = NBC पत्रक (ym, sheet, cell, v, src ps / hand)
- * महिना बंद = ntAct 'close' • इतिहास (मागील महिना / तत्सम): Drive मध्ये "Noting इतिहास YYYY-MM.json" (NB_H_YYYY-MM)
- * कोणती चौकट कोणत्या पो.स्टे.ची = "Noting चौकटी.json" (NB_OWN), SDPO चे ॲप नमुन्यावरून बनवते
- * ===================================================================== */
-NT_LAZY.NBC = NT_CELL;
-function nbWho_(who) { return { id: who.id, name: who.name, role: who.role, ps: who.ps, all: who.all, w: who.w, admin: who.admin }; }
-function nbJson_(prop) {
-  var id = PropertiesService.getScriptProperties().getProperty(prop); if (!id) return null;
-  try { return JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8') || 'null'); } catch (e) { return null; }
-}
-function nbPutJson_(prop, name, obj) {
-  var P = PropertiesService.getScriptProperties(), id = P.getProperty(prop), body = JSON.stringify(obj);
-  if (id) { try { DriveApp.getFileById(id).setContent(body); return id; } catch (e) {} }
-  id = ntFolder_().createFile(name, body, 'application/json').getId(); P.setProperty(prop, id); return id;
-}
-function nbTpl_() {
-  var P = PropertiesService.getScriptProperties(), id = P.getProperty('NT_TPL'); if (!id) return null;
-  try { var f = DriveApp.getFileById(id); return { id: id, name: f.getName(), at: Utilities.formatDate(f.getLastUpdated(), TZ, 'yyyy-MM-dd HH:mm'), ym: P.getProperty('NT_TPL_YM') || '' }; } catch (e) { return null; }
-}
-function nbHistYms_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NB_HYMS') || '[]'); } catch (e) { return []; } }
-/* मोठ्या पत्रकात पूर्ण पत्रक पुन्हा न लिहिता: असलेल्या ओळी जागीच बदला, नव्या शेवटी जोडा */
-function nbUpsert_(list) {
-  var sh = ntSh_('NBC'), n = sh.getLastRow(), idx = {};
-  if (n > 1) sh.getRange(2, 1, n - 1, 3).getValues().forEach(function (r, i) { idx[r[0] + '|' + r[1] + '|' + r[2]] = i + 2; });
-  var add = [];
-  list.forEach(function (o) {
-    var r = NT_CELL.map(function (c) { return o[c] === undefined || o[c] === null ? '' : String(o[c]); }), k = r[0] + '|' + r[1] + '|' + r[2];
-    if (idx[k] > 0) sh.getRange(idx[k], 1, 1, r.length).setNumberFormat('@').setValues([r]);
-    else if (idx[k] < 0) add[-idx[k] - 1] = r; // याच यादीत आधी आलेली चौकट
-    else { add.push(r); idx[k] = -add.length; }
-  });
-  if (add.length) sh.getRange(n + 1, 1, add.length, NT_CELL.length).setNumberFormat('@').setValues(add);
-}
-
-/** महिन्याची माहिती: भरलेले आकडे (सर्वांचे, पो.स्टे.ला पूर्ण पत्रक दिसते), महिना स्थिती, नमुना, इतिहास */
-function nfGet(t, ym) {
-  var who = auth_(t); ym = ntYm_(ym);
-  var cells = ntRead_('NBC', NT_CELL).filter(function (r) { return r[0] === ym; });
-  var mon = {}; ntRead_('NMON', NT_MON).forEach(function (r) { mon[r[0]] = ntObj_(NT_MON, r); });
-  var own = nbJson_('NB_OWN');
-  var rdp = null; try { rdp = nbRdp_(ym); } catch (e) { rdp = { err: String(e && e.message || e) }; }
-  if (!who.all) { // v10.3: पो.स्टे.ला चालू महिन्याचे फक्त स्वतःचे आकडे (इतर पो.स्टे.चे नाही)
-    var mineC = (own && own.ps && own.ps[who.ps]) || {};
-    cells = cells.filter(function (r) { return (mineC[r[1]] || []).indexOf(r[2]) >= 0; });
-    if (rdp && !rdp.err) { var r2 = {}; Object.keys(rdp).forEach(function (g) { if (rdp[g][who.ps]) { r2[g] = {}; r2[g][who.ps] = rdp[g][who.ps]; } }); rdp = r2; }
-  }
-  return { ym: ym, who: nbWho_(who), cols: NT_CELL, cells: cells, mon: mon, tpl: nbTpl_(), own: own ? { tid: own.tid, at: own.at, dv: own.dv || 0 } : null, hist: nbHistYms_(), rdp: rdp };
-}
-/* v10.6 सुरक्षा: पो.स्टे.ला इतर पो.स्टे.ची Noting माहिती नाही. "नाकार" यादी SDPO च्या ॲपने सूत्रांच्या पूर्ण साखळीवरून बनवलेली (own.dn) */
-var NB_NEED_OWN = 'SDPO कार्यालयाने नवीन ॲपमध्ये Noting एकदा उघडल्यावरच पो.स्टे.ला Noting दिसेल (सुरक्षा नियम).';
-function nbDeny_(who) {
-  var own = nbJson_('NB_OWN'), d = own && (own.dv || 0) >= 2 && own.dn && own.dn[who.ps];
-  if (!d) throw new Error(NB_NEED_OWN);
-  var o = {}; Object.keys(d).forEach(function (sh) { var m = o[sh] = {}; (d[sh] || []).forEach(function (a) { m[a] = 1; }); });
-  return o;
-}
-function nbHistFor_(h, D) {
-  function f(x) { var out = {}; Object.keys(x || {}).forEach(function (sh) { var dd = D[sh] || {}, y = {}; Object.keys(x[sh] || {}).forEach(function (a) { if (!dd[a]) y[a] = x[sh][a]; }); out[sh] = y; }); return out; }
-  return { v: f(h && h.v), d: f(h && h.d), at: h && h.at };
-}
-function xmlUn_(s) { return String(s).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }
-/* xlsx (XML भाग) मधून नाकार चौकटींचे आकडे / मजकूर काढणे. parts = { 'xl/workbook.xml': text, ... } (फक्त XML), D = { पत्रक: { A1: 1 } } */
-function nbStripParts_(parts, D) {
-  var rels = parts['xl/_rels/workbook.xml.rels'] || '', wb = parts['xl/workbook.xml'] || '', rid = {}, path = {};
-  rels.replace(/<Relationship\b[^>]*>/g, function (t) { var i = /\bId="([^"]+)"/.exec(t), g = /\bTarget="([^"]+)"/.exec(t); if (i && g) rid[i[1]] = g[1]; return t; });
-  wb.replace(/<sheet\b[^>]*>/g, function (t) { var n = /\bname="([^"]*)"/.exec(t), r = /\br:id="([^"]+)"/.exec(t); if (n && r && rid[r[1]]) { var g = rid[r[1]]; path[g.charAt(0) === '/' ? g.slice(1) : 'xl/' + g] = xmlUn_(n[1]); } return t; });
-  var used = {}, deniedSS = {}, out = {}, n = 0;
-  Object.keys(path).forEach(function (pth) {
-    var x = parts[pth]; if (x == null) return;
-    var dd = D[path[pth]] || {};
-    out[pth] = x.replace(/<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g, function (all, at, end, inner) {
-      if (end === '/>') return all;
-      var r = /\br="([A-Z]+\d+)"/.exec(at), ref = r ? r[1] : '', isS = /\bt="s"/.test(at), vm = /<v>([\s\S]*?)<\/v>/.exec(inner);
-      if (!dd[ref]) { if (isS && vm) used[vm[1]] = 1; return all; }
-      if (isS && vm) deniedSS[vm[1]] = 1;
-      n++;
-      var ni = inner.replace(/<v>[\s\S]*?<\/v>/g, '').replace(/<is>[\s\S]*?<\/is>/g, '');
-      var na = /<f\b/.test(ni) ? at : at.replace(/\s+t="[^"]*"/, '');
-      return '<c' + na + '>' + ni + '</c>';
-    });
-  });
-  var ss = parts['xl/sharedStrings.xml'];
-  if (ss != null) { var i = -1; out['xl/sharedStrings.xml'] = ss.replace(/<si>[\s\S]*?<\/si>|<si\/>/g, function (t) { i++; return deniedSS[i] && !used[i] ? '<si><t></t></si>' : t; }); }
-  Object.keys(parts).forEach(function (k) { if (/^xl\/charts\/.*\.xml$/.test(k)) out[k] = parts[k].replace(/<c:(numCache|strCache)>[\s\S]*?<\/c:\1>/g, ''); else if (/^xl\/pivotCache\/pivotCacheRecords/.test(k)) out[k] = parts[k].replace(/<r>[\s\S]*?<\/r>/g, '').replace(/count="\d+"/, 'count="0"'); });
-  return { parts: out, n: n };
-}
-function nbTplFor_(blob, D) {
-  var files = Utilities.unzip(blob), parts = {}, keep = [];
-  files.forEach(function (f) { var nm = f.getName(); if (/\.(xml|rels)$/i.test(nm)) parts[nm] = f.getDataAsString('UTF-8'); });
-  var r = nbStripParts_(parts, D);
-  files.forEach(function (f) { var nm = f.getName(); keep.push(r.parts[nm] != null ? Utilities.newBlob(r.parts[nm], 'application/xml', nm) : f); });
-  return Utilities.zip(keep, blob.getName() || 'noting.xlsx');
-}
-/** नमुना Excel (सर्व लॉगिनसाठी: पत्रके दाखवण्यासाठी) किंवा बंद महिन्याची Excel (ym) */
-function nfFile(t, ym) {
-  var who = auth_(t), id = PropertiesService.getScriptProperties().getProperty('NT_TPL');
-  if (ym && !who.all) throw new Error('बंद महिन्याची Excel फक्त SDPO कार्यालयासाठी'); // v10.3
-  var D = who.all ? null : nbDeny_(who); // v10.6: पो.स्टे.ला नमुन्यातील इतर पो.स्टे.चे आकडे काढलेली प्रत
-  if (ym) { var m = ntRead_('NMON', NT_MON).filter(function (r) { return r[0] === ym && r[4]; })[0]; if (!m) throw new Error('या महिन्याची जतन केलेली Excel नाही'); id = m[4]; }
-  if (!id) throw new Error('Noting ची Excel फाइल अजून जोडलेली नाही. SDPO कार्यालयाने ॲपमध्ये एकदा जोडावी.');
-  var f = DriveApp.getFileById(id), bl = f.getBlob();
-  if (D) bl = nbTplFor_(bl, D);
-  return { id: id, name: f.getName(), b64: Utilities.base64Encode(bl.getBytes()) };
-}
-function nfAct(t, action, p) {
-  var who = auth_(t); p = p || {};
-  if (action === 'hget') { // महिन्यांचा इतिहास (मागील महिना, तत्सम)
-    var out = {}, P0 = PropertiesService.getScriptProperties(), HD = who.all ? null : nbDeny_(who); // v10.6: पो.स्टे.ला फक्त स्वतःच्या चौकटी
-    (p.yms || []).slice(0, 4).forEach(function (y) { y = ntYm_(y); var id = P0.getProperty('NB_H_' + y); if (!id) return; try { var h = JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8')); out[y] = HD ? nbHistFor_(h, HD) : h; } catch (e) {} });
-    return { h: out };
-  }
-  if (action === 'oget') { var og = nbJson_('NB_OWN'); if (og && !who.all) delete og.dn; return { own: og }; } // v10.6: नाकार यादी फक्त SDPO ला
-  if (action === 'mcr') { // MCR ॲपमधील मंजूर गुन्हे व उघड/अटक नोंदी (फक्त SDPO; बटण दाबल्यावरच)
-    if (!who.all) throw new Error('फक्त SDPO कार्यालय');
-    var my = ntYm_(p.ym);
-    return { ym: my, cols: { c: NT_CASE, e: NT_EV },
-      cases: ntRead_('NCASE', NT_CASE).filter(function (r) { return String(r[6]).slice(0, 7) === my; }),
-      ev: ntRead_('NEV', NT_EV).filter(function (r) { return r[0] === my; }) };
-  }
-  if (!who.w) throw new Error('तुम्हाला फक्त पाहण्याचा अधिकार आहे');
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
-  try {
-    var stamp = now_(), by = whoName_(who);
-    if (action === 'cell') { // चौकटीत आकडा: पो.स्टे. फक्त स्वतःच्या चौकटी, SDPO सर्व
-      var ym = ntYm_(p.ym), m = ntRead_('NMON', NT_MON).filter(function (r) { return r[0] === ym; })[0];
-      if (m && m[1] === 'closed' && !who.admin) throw new Error('हा महिना बंद आहे. बदल हवा असल्यास SDPO कार्यालयाला सांगा.');
-      var mine = null;
-      if (!who.all) { var own = nbJson_('NB_OWN'); if (!own) throw new Error('SDPO कार्यालयाने ॲप एकदा उघडल्यावर भरता येईल'); mine = (own.ps || {})[who.ps] || {}; }
-      var L = (p.list || []).slice(0, 3000).map(function (c) {
-        var sh = String(c.sheet || ''), a = String(c.cell || '').toUpperCase();
-        if (!/^[A-Z]{1,3}\d{1,5}$/.test(a)) throw new Error('चुकीची चौकट: ' + a);
-        if (mine && (mine[sh] || []).indexOf(a) < 0) throw new Error('ही चौकट तुमच्या पो.स्टे.ची नाही: ' + sh.trim() + ' ' + a);
-        var v = c.v === null || c.v === undefined ? '' : c.v; if (typeof v === 'string') v = v.slice(0, 500);
-        return { ym: ym, sheet: sh, cell: a, v: v, src: who.all ? (c.src === 'pl' ? 'pl' : 'hand') : 'ps', why: who.all ? '' : who.ps, by: by, at: stamp };
-      });
-      nbUpsert_(L);
-      return { n: L.length, at: stamp, by: by };
-    }
-    if (!who.admin) throw new Error('हे फक्त SDPO कार्यालय करू शकते');
-    if (action === 'own') { // कोणत्या चौकटी कोणत्या पो.स्टे.च्या (नमुना बदलल्यावर पुन्हा)
-      var o = p.own || {}; o.at = stamp; nbPutJson_('NB_OWN', 'Noting चौकटी.json', o);
-      return { at: stamp };
-    }
-    if (action === 'hput') { // महिन्यांचा इतिहास जतन (जुन्या फाइलींमधून एकदाच / महिना बंद करताना)
-      var n = 0, hy = nbHistYms_(); Object.keys(p.h || {}).forEach(function (y) { ntYm_(y); nbPutJson_('NB_H_' + y, 'Noting इतिहास ' + y + '.json', p.h[y]); if (hy.indexOf(y) < 0) hy.push(y); n++; });
-      hy.sort(); PropertiesService.getScriptProperties().setProperty('NB_HYMS', JSON.stringify(hy));
-      return { n: n, months: hy };
-    }
-    throw new Error('चुकीची विनंती');
-  } finally { lock.releaseLock(); }
-}
-/* RDP पत्रक: MCR ॲपमधील RDP अहवालाचाच हिशोब (v5.js rdpData, core.js oldGroup), महिन्याचा निपटारा, कालावधी, प्रलंबित कारणे */
-function nbKalam_(k) {
-  var s = String(k || '').replace(/¼/g, '(').replace(/½/g, ')').replace(/\]/g, ',');
-  var ipc = /भाद|भा\.द|IPC/i.test(s);
-  s = s.replace(/\d+\/\d+/g, '').replace(/,\s*\(/g, '(').replace(/संहिता,?\s*2023/g, '');
-  s = s.split(/सह|मोवाका|मो\.|M\.?V|मपोका|अधि|भादं?व|भा\.द|भान्यास|बी\.?\s?एन|बि\s?\.?एन|BNS|भारतीय/)[0];
-  var re = /(\d+)\s*(\([^)]*\)|[a-zA-Zअब](?![a-zA-Z])|अ|ब|बि)?/g, m, out = [];
-  while ((m = re.exec(s))) out.push([m[1], m[2] || '']);
-  return { ipc: ipc, t: out };
-}
-function nbSet_(s) { var m = {}; String(s || '').split(/[,\s]+/).forEach(function (x) { if (x) m[x] = 1; }); return m; }
-function nbBhag6_(k, B) {
-  var r = nbKalam_(k); if (!r.t.length) return null;
-  var A = r.ipc ? B.iA : B.bA, O = r.ipc ? B.iO : B.bO, anyA = false;
-  for (var i = 0; i < r.t.length; i++) { var n = r.t[i][0], sub = r.t[i][1].replace(/[()\s]/g, ''); if (n === '125' && sub) return false; if (!O[n]) return false; if (A[n]) anyA = true; }
-  return anyA;
-}
-function nbOg_(o, B, HM) {
-  if (o.type === 'AD') return 'M';
-  if (['15', '6', 'O6', 'J', 'D'].indexOf(String(o.bhag)) >= 0) return String(o.bhag);
-  if (o.type === 'दारूबंदी') return 'D';
-  var h = HM[o.head];
-  if (o.type === 'SLL') return h && h.g === 'J' ? 'J' : 'O6';
-  var r = nbBhag6_(o.kalam, B); if (r === true) return '6'; if (r === false) return '15';
-  return h && h.g === '6' ? '6' : '15';
-}
-function nbAgeM_(ds, ref) { var a = String(ds).slice(0, 10).split('-').map(Number), b = ref.split('-').map(Number); return (b[0] - a[0]) * 12 + (b[1] - a[1]) - (b[2] < a[2] ? 1 : 0); }
-var RPT_CUT = '2026-12-01';
-function nbRdp_(ym) {
-  var from = ym + '-01', to = Utilities.formatDate(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0), TZ, 'yyyy-MM-dd');
-  var r0 = bhagRules_(), bA = nbSet_(r0.bA), iA = nbSet_(r0.iA), B = { bA: bA, bO: Object.assign({}, bA, nbSet_(r0.bO)), iA: iA, iO: Object.assign({}, iA, nbSet_(r0.iO)) };
-  var HM = {}; heads_().forEach(function (h) { HM[h.h] = h; });
-  var RP = {}; try { ntRead_('NRPT', NT_RPT).forEach(function (r) { RP[r[0]] = { cdate: r[2], rdate: r[3] }; }); } catch (e) {}
-  function bk(m) { return m < 3 ? 0 : m < 6 ? 1 : m < 12 ? 2 : 3; }
-  /* v10.29: MCR ॲपप्रमाणे "५ ते ५" नियम: १ डिसेंबर 2026 पासून भरलेल्या निपटाऱ्याचा महिना = ॲपमध्ये भरल्याची तारीख (१–५ = मागील महिना) */
-  var CE = {}; logs_(false).forEach(function (l) { if (l && l[3] && /निपटारा|CC मिळाला/.test(String(l[4] || ''))) { var t = String(l[0]).slice(0, 10); if (!CE[l[3]] || t > CE[l[3]]) CE[l[3]] = t; } });
-  function entM(o, cl) {
-    var ed = CE[o.id]; if (!ed || ed < RPT_CUT) return '';
-    if (+ed.slice(8, 10) > 5) return ed.slice(0, 7);
-    var y = +ed.slice(0, 4), m = +ed.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } return y + '-' + ('0' + m).slice(-2);
-  }
-  var M = {};
-  rows_(false).forEach(function (r) {
-    var o = {}; COLS.forEach(function (c, i) { o[c] = r[i]; }); o.date = String(o.date).slice(0, 10);
-    if (String(o.deleted) === '1' || !o.date || o.date > to) return;
-    var g = nbOg_(o, B, HM), cl = o.status === 'CLOSED' && o.closeDate ? String(o.closeDate).slice(0, 10) : '';
-    if (o.src === 'missed' && o.date < from) return; // सुटलेला (आधीच निकाली) गुन्हा: MCR प्रमाणे निपटाऱ्यात मोजत नाही
-    var cd = cl; // खरा निकाल दिनांक (कालावधीसाठी)
-    if (cl && o.src !== 'missed' && RP[o.id] && RP[o.id].cdate === cl) cl = RP[o.id].rdate; // उशिरा भरलेला / SDPO ने हाताने ठरवलेला अहवाल महिना
-    else if (cl && o.src !== 'missed') { var em = entM(o, cl); if (em) cl = em + '-01'; }
-    if (o.date < from && cl && cl < from) return;
-    var R = (M[g] = M[g] || {})[o.ps] = M[g][o.ps] || { s: 0, nw: 0, d: 0, db: [0, 0, 0, 0], e: 0, eb: [0, 0, 0, 0], r: [0, 0, 0, 0] };
-    if (o.date < from) R.s++; else R.nw++;
-    if (cl && cl <= to) { R.d++; R.db[bk(nbAgeM_(o.date, cd))]++; }
-    else {
-      R.e++; R.eb[bk(nbAgeM_(o.date, to))]++;
-      var rs = String(o.reason || ''), cs = String(o.csDate || '').slice(0, 10);
-      R.r[(cs ? cs <= to : o.status === 'CC') ? 0 : /स्टे|स्थगि/.test(rs) ? 1 : /सि\.?\s?ए|सी\.?\s?ए|\bCA\b/i.test(rs) ? 2 : 3]++;
-    }
-  });
-  return M;
-}
