@@ -5,7 +5,7 @@
  * भूमिका: SDPO = मुख्य प्रशासक (सर्व अधिकार) • SDPOV = SDPO अधिकारी (सर्व पाहणे) •
  *         PS = पो.स्टे. क्राईम रायटर (स्वतःचे पो.स्टे.) • PSV = पो.स्टे. अधिकारी (स्वतःचे पो.स्टे. फक्त पाहणे)
  */
-var VERSION = '10.28.0';
+var VERSION = '10.29.0';
 /** स्वतःचे ॲप (GitHub Pages). जुनी Apps Script लिंक उघडली तर इथे पाठवले जाते. LINKS शीटमधील B5 ने बदलता येते. */
 var WEB_DEF = '';
 var PS_LIST = ['BELA', 'BORI', 'MIDC'];
@@ -1293,13 +1293,13 @@ function docPdf_(who, p) {
 }
 /** Google Docs नमुने वापरण्यापूर्वी एकदा हे चालवा (परवानगीसाठी) */
 function authorizeDocs() { var d = DocumentApp.create('Pending App परवानगी तपासणी'); DriveApp.getFileById(d.getId()).setTrashed(true); return 'ok'; }
-/** साप्ताहिक बॅकअप: संपूर्ण Sheet ची प्रत "Pending App Backup" फोल्डरमध्ये (शेवटच्या 8 प्रती ठेवल्या जातात) */
+/** बॅकअप: संपूर्ण Sheet ची प्रत "Pending App Backup" फोल्डरमध्ये (v10.29: सर्वात नवीन 16 फाइल = दोन्ही Sheets च्या शेवटच्या 8 प्रती ठेवल्या जातात) */
 function weeklyBackup() {
   var it = DriveApp.getFoldersByName('Pending App Backup'), f = it.hasNext() ? it.next() : DriveApp.createFolder('Pending App Backup'), day = today_(), n = 0, err = [];
   var ids = [ss_().getId()], nid = props_().getProperty('NT_SHEET'); if (nid && ids.indexOf(nid) < 0) ids.push(nid);
   ids.forEach(function (id) { try { var file = DriveApp.getFileById(id); file.makeCopy(file.getName() + ' बॅकअप ' + day, f); n++; } catch (e) { err.push(String((e && e.message) || e)); } });
   if (n === ids.length) { var files = [], fi = f.getFiles(); while (fi.hasNext()) files.push(fi.next());
-    files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(60).forEach(function (x) { x.setTrashed(true); }); }
+    files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(16).forEach(function (x) { x.setTrashed(true); }); }
   if (n) props_().setProperty('LAST_BACKUP', now_());
   props_().setProperty('BACKUP_ERR', err.join(' | ').slice(0, 300));
   if (n < ids.length) throw new Error('बॅकअप अपूर्ण: ' + err.join(' | '));
@@ -1356,7 +1356,7 @@ function log_(who, ps, id, action, label, detail) {
 
 /**
  * FIR PDF वाचणे (Google Drive चे फ्री OCR, मराठी + English).
- * PDF "Pending App FIR PDF" फोल्डरमध्ये (फक्त SDPO खात्याच्या Drive मध्ये) ठेवली जाते; OCR साठीची तात्पुरती फाइल लगेच काढली जाते.
+ * v10.29: PDF कुठेही जतन होत नाही; OCR साठीची तात्पुरती फाइल लगेच काढली जाते.
  */
 function firOcr_(who, p) {
   var isImg = !!p.img, b64 = String(p.img || p.data || '');
@@ -1383,10 +1383,9 @@ function firOcr_(who, p) {
   if (code >= 300) throw new Error(code === 403 && /rate|limit|quota/i.test(why) ? 'Google ची मर्यादा (' + why + '): थोड्या वेळाने "पुन्हा वाचा" दाबा.' : 'OCR झाले नाही (' + code + (why ? ': ' + why : '') + '). Apps Script मध्ये setup एकदा Run करून परवानगी द्या.');
   var id = JSON.parse(r.getContentText()).id, text = '';
   try { text = ocrText_(DocumentApp.openById(id).getBody()); } finally { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }
-  var doc = '';
-  if (!isImg) try { doc = firFolder_().createFile(Utilities.newBlob(bytes, 'application/pdf', name)).getUrl(); } catch (e) {}
+  /* v10.29: FIR फक्त वाचली जाते; मूळ PDF Drive मध्ये जतन होत नाही */
   log_(who, who.ps || '', '', 'FIR वाचली', name, '');
-  return { text: text, doc: doc, name: name };
+  return { text: text, doc: '', name: name };
 }
 /** OCR Doc चा मजकूर: तक्त्याची प्रत्येक ओळ एका ओळीत (कप्पे जागेने वेगळे), म्हणजे "कायदा  कलमे" एकत्र मिळतात */
 function ocrText_(body) {
@@ -1762,7 +1761,7 @@ function ntAct(t, action, p) {
       return { ts: TR, schema: psch };
     }
     if (action === 'tsset') { // तत्सम आकडे जतन (पो.स्टे. फक्त स्वतःचे; SDPO अंतिम सबमिटला स्नॅपशॉट)
-      var yt = ntYm_(p.ym), closedT = closed(yt);
+      var yt = ntYm_(p.ym); if (closed(yt) && !admin) throw new Error('हा महिना बंद आहे'); // v10.29
       var TL = (p.list || []).map(function (x) {
         var kp = String(x.k).split('|'); if (kp.length !== 3) throw new Error('चुकीची चौकट');
         if (!who.all && kp[0] !== who.ps) throw new Error('ही चौकट तुमच्या पो.स्टे.ची नाही');
@@ -2168,12 +2167,20 @@ function nbOg_(o, B, HM) {
   return h && h.g === '6' ? '6' : '15';
 }
 function nbAgeM_(ds, ref) { var a = String(ds).slice(0, 10).split('-').map(Number), b = ref.split('-').map(Number); return (b[0] - a[0]) * 12 + (b[1] - a[1]) - (b[2] < a[2] ? 1 : 0); }
+var RPT_CUT = '2026-12-01';
 function nbRdp_(ym) {
   var from = ym + '-01', to = Utilities.formatDate(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0), TZ, 'yyyy-MM-dd');
   var r0 = bhagRules_(), bA = nbSet_(r0.bA), iA = nbSet_(r0.iA), B = { bA: bA, bO: Object.assign({}, bA, nbSet_(r0.bO)), iA: iA, iO: Object.assign({}, iA, nbSet_(r0.iO)) };
   var HM = {}; heads_().forEach(function (h) { HM[h.h] = h; });
   var RP = {}; try { ntRead_('NRPT', NT_RPT).forEach(function (r) { RP[r[0]] = { cdate: r[2], rdate: r[3] }; }); } catch (e) {}
   function bk(m) { return m < 3 ? 0 : m < 6 ? 1 : m < 12 ? 2 : 3; }
+  /* v10.29: MCR ॲपप्रमाणे "५ ते ५" नियम: १ डिसेंबर 2026 पासून भरलेल्या निपटाऱ्याचा महिना = ॲपमध्ये भरल्याची तारीख (१–५ = मागील महिना) */
+  var CE = {}; logs_(false).forEach(function (l) { if (l && l[3] && /निपटारा|CC मिळाला/.test(String(l[4] || ''))) { var t = String(l[0]).slice(0, 10); if (!CE[l[3]] || t > CE[l[3]]) CE[l[3]] = t; } });
+  function entM(o, cl) {
+    var ed = CE[o.id]; if (!ed || ed < RPT_CUT) return '';
+    if (+ed.slice(8, 10) > 5) return ed.slice(0, 7);
+    var y = +ed.slice(0, 4), m = +ed.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } return y + '-' + ('0' + m).slice(-2);
+  }
   var M = {};
   rows_(false).forEach(function (r) {
     var o = {}; COLS.forEach(function (c, i) { o[c] = r[i]; }); o.date = String(o.date).slice(0, 10);
@@ -2181,7 +2188,8 @@ function nbRdp_(ym) {
     var g = nbOg_(o, B, HM), cl = o.status === 'CLOSED' && o.closeDate ? String(o.closeDate).slice(0, 10) : '';
     if (o.src === 'missed' && o.date < from) return; // सुटलेला (आधीच निकाली) गुन्हा: MCR प्रमाणे निपटाऱ्यात मोजत नाही
     var cd = cl; // खरा निकाल दिनांक (कालावधीसाठी)
-    if (cl && o.src !== 'missed' && RP[o.id] && RP[o.id].cdate === cl) cl = RP[o.id].rdate; // उशिरा भरलेला निपटारा: ज्या महिन्यात भरला त्या महिन्यात
+    if (cl && o.src !== 'missed' && RP[o.id] && RP[o.id].cdate === cl) cl = RP[o.id].rdate; // उशिरा भरलेला / SDPO ने हाताने ठरवलेला अहवाल महिना
+    else if (cl && o.src !== 'missed') { var em = entM(o, cl); if (em) cl = em + '-01'; }
     if (o.date < from && cl && cl < from) return;
     var R = (M[g] = M[g] || {})[o.ps] = M[g][o.ps] || { s: 0, nw: 0, d: 0, db: [0, 0, 0, 0], e: 0, eb: [0, 0, 0, 0], r: [0, 0, 0, 0] };
     if (o.date < from) R.s++; else R.nw++;
