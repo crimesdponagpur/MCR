@@ -260,8 +260,8 @@ var BRAND_DEF = {
 
 /* ---------- वेब ॲप ---------- */
 /* v10.8: /exec लिंकवर जुने (अंगभूत) ॲप दाखवले जात नाही; नेहमी नवीन सुरक्षित ॲपकडे पाठवले जाते */
-/* v10.30: repo चे नाव MCR-app झाले, म्हणून ॲपची नवीन लिंक */
-var APP_HOME = 'https://crimesdponagpur.github.io/MCR-app/';
+/* v10.30: repo चे नाव MCR झाले, म्हणून ॲपची नवीन लिंक */
+var APP_HOME = 'https://crimesdponagpur.github.io/MCR/';
 function doGet(e) {
   if (e && e.parameter && e.parameter.api === 'brand') return json_({ ok: true, d: brand() });
   var u = JSON.stringify(APP_HOME).replace(/</g, '\\u003c');
