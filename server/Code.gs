@@ -5,7 +5,7 @@
  * भूमिका: SDPO = मुख्य प्रशासक (सर्व अधिकार) • SDPOV = SDPO अधिकारी (सर्व पाहणे) •
  *         PS = पो.स्टे. क्राईम रायटर (स्वतःचे पो.स्टे.) • PSV = पो.स्टे. अधिकारी (स्वतःचे पो.स्टे. फक्त पाहणे)
  */
-var VERSION = '10.29.0';
+var VERSION = '10.30.0';
 /** स्वतःचे ॲप (GitHub Pages). जुनी Apps Script लिंक उघडली तर इथे पाठवले जाते. LINKS शीटमधील B5 ने बदलता येते. */
 var WEB_DEF = '';
 var PS_LIST = ['BELA', 'BORI', 'MIDC'];
@@ -260,7 +260,8 @@ var BRAND_DEF = {
 
 /* ---------- वेब ॲप ---------- */
 /* v10.8: /exec लिंकवर जुने (अंगभूत) ॲप दाखवले जात नाही; नेहमी नवीन सुरक्षित ॲपकडे पाठवले जाते */
-var APP_HOME = 'https://crimesdponagpur.github.io/pending.-Public/';
+/* v10.30: repo चे नाव MCR-app झाले, म्हणून ॲपची नवीन लिंक */
+var APP_HOME = 'https://crimesdponagpur.github.io/MCR-app/';
 function doGet(e) {
   if (e && e.parameter && e.parameter.api === 'brand') return json_({ ok: true, d: brand() });
   var u = JSON.stringify(APP_HOME).replace(/</g, '\\u003c');
