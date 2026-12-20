@@ -5,7 +5,7 @@
  * भूमिका: SDPO = मुख्य प्रशासक (सर्व अधिकार) • SDPOV = SDPO अधिकारी (सर्व पाहणे) •
  *         PS = पो.स्टे. क्राईम रायटर (स्वतःचे पो.स्टे.) • PSV = पो.स्टे. अधिकारी (स्वतःचे पो.स्टे. फक्त पाहणे)
  */
-var VERSION = '10.34.0';
+var VERSION = '10.35.0';
 /** स्वतःचे ॲप (GitHub Pages). जुनी Apps Script लिंक उघडली तर इथे पाठवले जाते. LINKS शीटमधील B5 ने बदलता येते. */
 var WEB_DEF = '';
 var PS_LIST = ['BELA', 'BORI', 'MIDC'];
@@ -277,6 +277,9 @@ function doPost(e) {
   try {
     var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!API.hasOwnProperty(b.fn)) throw new Error('चुकीची विनंती');
+    /* v10.35: जुन्या लिंकवरील (pending.-Public) फोनमध्ये अडकलेले जुने ॲप आवृत्ती पाठवत नाही: त्याला लॉगिन / माहिती बंद.
+       (act चालू ठेवले, म्हणजे त्या फोनमधील न गेलेल्या नोंदी सर्व्हरवर जाऊ शकतात) */
+    if (!b.v && (b.fn === 'login' || b.fn === 'getData')) throw new Error('हे जुने ॲप आहे, ते आता बंद झाले. नवीन लिंक उघडा: ' + APP_HOME + ' (नवीन लिंकवर हा संदेश आला तर ॲप पूर्ण बंद करून पुन्हा उघडा)');
     var res = { ok: true, d: API[b.fn].apply(null, b.args || []) }, nt = b.fn === 'getData' ? renewTok_((b.args || [])[0]) : '';
     if (nt) res.nt = nt;
     var out = JSON.stringify(res);
