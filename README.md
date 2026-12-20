@@ -6,10 +6,6 @@
 
 गोपनीय नोंदवही (फरार / पाहिजे आरोपी, निगराणी बदमाश, हद्दपार): https://crimesdponagpur.github.io/MCR/nondvahi/ (माहिती फक्त स्वतःच्या Google Sheet मध्ये, login मागे)
 
-LifeOS (कामांची नोंद: रोज / आठवडा / महिना / वर्ष; माहिती फक्त फोनमध्ये): https://crimesdponagpur.github.io/MCR/lifeos/
-
-ScanOS (कागद स्कॅन, PDF, Word, Excel, भाषांतर): https://crimesdponagpur.github.io/MCR/scanner/ (कागद फोनमध्येच; OCR / भाषांतर स्वतःच्या Apps Script सर्व्हरवर)
-
 ## सुरक्षा (बदल करणाऱ्यांसाठी)
 
 - `index.html` व `noting/index.html` मध्ये Content-Security-Policy आहे: फक्त ॲपचा स्वतःचा code चालतो, माहिती फक्त Apps Script सर्व्हरकडेच जाते.
