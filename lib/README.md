@@ -11,3 +11,5 @@
 | qrcode-1.0.0.min.js | qrcodejs@1.0.0 qrcode.min.js | MIT | c541ef06327885a8415bca8df6071e14189b4855336def4f36db54bde8484f36 |
 
 परवान्यांच्या प्रती `licenses/` मध्ये. तपासणी: `sha256sum lib/*.js lib/pdfjs-3.11.174/*.js` (वरील यादीशी जुळायला हवे; `tools/check.js` हे आपोआप तपासते).
+
+`snd.js` (ॲपचे आवाज) हे लायब्ररी नसून प्रक्रिया केलेले आवाज आहेत: click = Mechvibes Cherry MX Red (MIT, `licenses/mechvibes-LICENSE.txt`), swipe = SFX Kit by Wyzowl (CC0 1.0), काम पूर्ण / सूचना / चूक = SND (snd.dev).
