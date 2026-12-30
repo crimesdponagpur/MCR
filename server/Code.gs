@@ -5,7 +5,7 @@
  * भूमिका: SDPO = मुख्य प्रशासक (सर्व अधिकार) • SDPOV = SDPO अधिकारी (सर्व पाहणे) •
  *         PS = पो.स्टे. क्राईम रायटर (स्वतःचे पो.स्टे.) • PSV = पो.स्टे. अधिकारी (स्वतःचे पो.स्टे. फक्त पाहणे)
  */
-var VERSION = '10.35.0';
+var VERSION = '10.36.0';
 /** स्वतःचे ॲप (GitHub Pages). जुनी Apps Script लिंक उघडली तर इथे पाठवले जाते. LINKS शीटमधील B5 ने बदलता येते. */
 var WEB_DEF = '';
 var PS_LIST = ['BELA', 'BORI', 'MIDC'];
@@ -461,6 +461,27 @@ function secRecent_() {
     return { rows: rows.slice(0, 80), bad: bad, kinds: kinds };
   } catch (e) { return { rows: [], bad: 0, kinds: {} }; }
 }
+/* v10.36: ॲप मधील code च्या अडचणी (ERRLOG पत्रक; फक्त SDPO ला दिसते). गुन्ह्यांची माहिती यात नसते */
+var ERR_COLS = ['time', 'id', 'ver', 'view', 'msg', 'where', 'dev'];
+function appErr_(who, p) {
+  var L = (Array.isArray(p.list) ? p.list : []).slice(0, 10), C = CacheService.getScriptCache(), k = 'ae_' + who.id, n = Number(C.get(k) || 0), add = [];
+  L.forEach(function (x) {
+    x = x || {}; var m = clean_(x.m, 160), w = clean_(x.w, 160); if (!m || n + add.length >= 20) return;
+    var h = 'aeh_' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, who.id + '|' + m + '|' + w, Utilities.Charset.UTF_8)); if (C.get(h)) return; C.put(h, '1', 21600); /* तीच अडचण 6 तासांत एकदाच */
+    add.push([now_(), who.id, clean_(x.a, 12), clean_(x.v, 20), m, w, clean_(p.dev, 100)].map(function (v) { return /^[=+@-]/.test(v) ? "'" + v : v; }));
+  });
+  if (!add.length) return { ok: 1 };
+  C.put(k, String(n + add.length), 3600); var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { var sh = sheet_('ERRLOG', ERR_COLS), r = sh.getLastRow(); if (r > 600) sh.deleteRows(2, r - 401); add.forEach(function (a) { sh.appendRow(a); }); } finally { lock.releaseLock(); }
+  return { ok: 1 };
+}
+function errRecent_() {
+  try {
+    var sh = ss_().getSheetByName('ERRLOG'), n = sh ? sh.getLastRow() : 0; if (n < 2) return { rows: [], n: 0 };
+    var from = Math.max(2, n - 59), cut = Utilities.formatDate(new Date(new Date().getTime() - 864e5), TZ, 'yyyy-MM-dd HH:mm:ss'), rows = sh.getRange(from, 1, n - from + 1, ERR_COLS.length).getValues().map(function (r) { return r.map(function (v, i) { return cell_(v, i === 0 ? 'updated' : ''); }); }).reverse();
+    return { rows: rows, n: rows.filter(function (r) { return String(r[0]) >= cut; }).length };
+  } catch (e) { return { rows: [], n: 0 }; }
+}
 /* फोन / ब्राउझरची ओळख (आवृत्ती क्रमांक वगळून, म्हणजे update झाल्यावर "नवीन फोन" इशारा येत नाही) */
 function secSig_(dev) { return String(dev || '').replace(/^Noting\s*•\s*/, '').replace(/\/[\d.]+/g, '').replace(/\b(Android|iPhone OS|Windows NT|Mac OS X)\s+[\d._]+/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 80); }
 function secNight_() { var h = +Utilities.formatDate(new Date(), TZ, 'H'); return h >= 23 || h < 5; }
@@ -676,7 +697,7 @@ function getData(t, fresh) {
     psList: PS_LIST, psMr: b.ps, types: TYPES, cols: COLS, rows: rows, log: log,
     today: today_(), now: now_(), ccReason: CC_REASON, reasons: reasons_(), adc: adc_(), codes: CODES, codeOrder: CODE_ORDER, closeAd: CLOSE_AD,
     office: b.office, brand: b, mob: myMob, iomr: myMr, ios: myIos, heads: heads_(), bhag: bhagRules_(), oldG: OLD_G,
-    bk: who.admin ? { last: props_().getProperty('LAST_BACKUP') || '', daily: props_().getProperty('BACKUP_MONTHLY') === '1' ? 1 : 0 } : null, roles: ROLE, url: appUrl_(), web: webUrl_(), users: who.admin ? usersPub_() : null, sec: who.admin ? secRecent_() : null,
+    bk: who.admin ? { last: props_().getProperty('LAST_BACKUP') || '', daily: props_().getProperty('BACKUP_MONTHLY') === '1' ? 1 : 0 } : null, roles: ROLE, url: appUrl_(), web: webUrl_(), users: who.admin ? usersPub_() : null, sec: who.admin ? secRecent_() : null, el: 1, errs: who.admin ? errRecent_() : null,
     places: myPlaces, kalams: cfg_('kalams', KALAMS_DEF), ughad: cfg_('ughad', null), kalamsReq: KALAMS_REQ, subs: cfg_('subs', SUBS_DEF), letters: letters_(), hsec: cfg_('hsec', HSEC_DEF), ltdoc: cfg_('ltdoc', {}), krules: cfg_('krules', []), hok: cfg_('hok', {}), delKinds: DEL_KINDS, rankw: Object.assign({}, RANKW_DEF, cfg_('rankw', {})), nkl: Object.assign({}, NKL_DEF_, cfg_('nkl', {})), adr: (function () { var a = cfg_('adr', null); return a && a.length ? a : ADR_DEF_; })()
   };
 }
@@ -971,6 +992,7 @@ function act(t, action, p) {
     secCount_(who.id, 'exp', 15, 'EXPSPREE', 'Excel / PDF डाउनलोड / छपाई');
     return { ok: 1 };
   }
+  if (action === 'apperr') return appErr_(who, p);
   if (SETTING_ACTS.indexOf(action) >= 0) {
     var l0 = LockService.getScriptLock(); l0.waitLock(20000);
     try { return settingAct_(who, action, p); } finally { l0.releaseLock(); }

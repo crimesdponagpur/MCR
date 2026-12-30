@@ -18,3 +18,23 @@ jobs:
           node-version: 22
       - name: तपासणी
         run: node tools/check.js
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        user: [SDPO, BORI]
+        kind: [m, d]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - name: screen चाचणी (नमुना माहिती)
+        env:
+          PW_CHANNEL: chrome
+        run: node tools/ui/test.js ${{ matrix.user }} ${{ matrix.kind }}
