@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-DjQxHxmh3WresoUjYkM4G9GkouDoSNAqhPxnbIxNxWY=' 'sha256-YMLLGpZY32klBgT5R865KlAO2DCPASK41KJjzUilBKM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob: data: https://script.google.com https://script.googleusercontent.com https://crimesdponagpur.github.io; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-DjQxHxmh3WresoUjYkM4G9GkouDoSNAqhPxnbIxNxWY=' 'sha256-SH4E5IwSB3oJ9IgsphjKFSHPwuWFaHgr1BYa7zQ2kyU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob: data: https://script.google.com https://script.googleusercontent.com https://crimesdponagpur.github.io; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1a3f">
 <title>MCR • Monthly Crime Review</title>
@@ -14160,7 +14160,7 @@ function pgPass() {
   else if (VIEW === 'elec') { if (T[0]) cl(T[0], 'ft ft6'); T.slice(1).forEach(function (t) { if (t.classList.contains('rc')) return; if (t.tBodies[0] && t.tBodies[0].rows[0] && t.tBodies[0].rows[0].cells.length > 1) pgF(t); else cl(t, 'ft ft6'); }); }
   else if (VIEW === 'reports' && /^(io|hd|bh|dis)$/.test(RP.pg)) T.forEach(function (t) {
     if (!t.tHead || t.tHead.rows.length !== 1) return; var n = t.tHead.rows[0].cells.length, L = qa(t, 'thead th').some(function (h) { return /^अप\. क्र\./.test(h.textContent.trim()); });
-    if (!L) { if (n < 10) cl(t, n > 5 ? 'ft ft6' : 'ft'); return; }
+    if (!L) { if (n < 10) cl(t, 'ft ft6'); return; }
     pgF(t);
   });
   else if (VIEW === 'ntr' || VIEW === 'plq') T.forEach(function (t, i) {
