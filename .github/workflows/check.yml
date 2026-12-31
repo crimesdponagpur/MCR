@@ -38,3 +38,23 @@ jobs:
         env:
           PW_CHANNEL: chrome
         run: node tools/ui/test.js ${{ matrix.user }} ${{ matrix.kind }}
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        user: [SDPO, BORI]
+        kind: [m, s, d]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - name: जतन चाचणी (प्रत्येक जतन बटण, नमुना माहिती)
+        env:
+          PW_CHANNEL: chrome
+        run: node tools/ui/save.js ${{ matrix.user }} ${{ matrix.kind }}

@@ -38,6 +38,9 @@ PAGES.forEach(function (rel) {
   var cdn = html.match(/['"]https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com)[^'"]*['"]/g);
   if (cdn) fail(rel + ': CDN वरून लायब्ररी: ' + cdn.join(', '));
   var inl = html.match(/<[a-z][^>]*\son[a-z]+=["'][^>]*>/gi);
+  /* बटण दाबल्यावर JS तात्पुरती style लावतो (overflow:hidden). style*=hidden सारखा नियम तेव्हाच बटण लपवतो आणि स्पर्श वाया जातो (16.2.0 ची चूक) */
+  var hid = html.match(/[^{};\n]*\[style\*=["']?hidden[^{}]*\{[^}]*\}/g);
+  if (hid) fail(rel + ': [style*=hidden] वापरू नका: ' + hid[0].slice(0, 120));
   if (inl) fail(rel + ': inline event handler (CSP मुळे चालणार नाही): ' + inl.map(function (x) { return x.slice(0, 80); }).join(' | '));
 });
 
