@@ -50,10 +50,21 @@ async function run(b, u, desk) {
   // निपटारा भरा: फोनवरही सर्व रकाने भरता येतात व जतन राहतात
   await p.evaluate(() => { NPV.rows = [npvBlank()]; NPV.chk = null; navTo('npv'); }); await p.waitForTimeout(400); await p.fill('#npB [data-k=cr]', '5'); await p.fill('#npB [data-k=no]', '77'); await p.fill('#npB [data-k=acc]', '2'); await p.selectOption('#npB [data-k=code]', 'CC'); await p.click('#npAdd'); await p.waitForTimeout(250);
   ok(await p.evaluate(() => NPV.rows.length === 2 && NPV.rows[0].cr === '5' && NPV.rows[0].no === '77' && NPV.rows[0].acc === '2' && NPV.rows[0].code === 'CC' && document.querySelectorAll('#npB tr').length === 2), 'निपटारा ओळ भरली'); await p.evaluate(() => { NPV.rows = [npvBlank()]; npvStore(); });
+  // v16.2 तारीख: टाइप केलेली dd-mm-yyyy जतन होते; चुकीची नाही; code ने बदलली तरी दिसते
+  await p.fill('#npB .dtx', '05122026'); await p.keyboard.press('Tab'); await p.waitForTimeout(150);
+  const dv = await p.evaluate(async () => { const n = document.querySelector('#npB input[type=date]'), t = document.querySelector('#npB .dtx'), a = [n.value, t.value, NPV.rows[0].date]; t.focus(); t.value = '31022026'; t.dispatchEvent(new Event('input', { bubbles: true })); a.push(n.value); t.blur(); a.push(t.value); n.value = '2026-11-09'; a.push(t.value); n.value = ''; a.push(t.value); return a; });
+  ok(dv.join() === '2026-12-05,05-12-2026,2026-12-05,2026-12-05,05-12-2026,09-11-2026,', 'तारीख टाइप ' + dv); await p.evaluate(() => { NPV.rows = [npvBlank()]; npvStore(); });
+  // v16.2 गुन्ह्याचे पान: सर्व कामे मिळतात (काहीही लपून राहत नाही)
+  await p.evaluate(() => { navTo('home'); detail(ROWS.filter(o => !o.del && !o.ad && o.status === 'IO')[0]); }); await p.waitForTimeout(500);
+  const dc = await p.evaluate(async () => { const f = document.querySelector('.ov .df'), B = () => [...f.children].filter(b => b.offsetParent && !b.classList.contains('dmo')).length, all = f.children.length - 1, a = B(); f.querySelector('.dmo').click(); await new Promise(r => setTimeout(r, 60)); const r = [a, B(), all]; document.querySelector('.ov [data-close]').click(); return r; });
+  ok(dc[0] < dc[1] && dc[1] === dc[2], 'इतर कामे उघडतात ' + dc); await p.waitForTimeout(350);
+  // v16.2 खिडक्या: बटणे पूर्ण दिसतात, आडवे सरकत नाही
+  for (const [n, f] of [['रँकिंग', 'rankDlg()'], ['स्मरणपत्र', 'remDlg()'], ['IO PL', 'ioDlg()'], ['सूचना', 'notesDlg()']]) { await p.evaluate(f); await p.waitForTimeout(350); const r = await p.evaluate(() => { const d = document.querySelector('.ov .dlg'), W = innerWidth; return { w: d.scrollWidth - d.clientWidth, o: [...d.querySelectorAll('button,select,input')].filter(b => b.offsetParent && !b.closest('.tw') && b.getBoundingClientRect().right > W + 1).length, t: [...d.querySelectorAll('.tw')].filter(t => t.scrollWidth > t.clientWidth + 3).length }; }); ok(r.w < 2 && !r.o && !r.t, 'खिडकी ' + n + ' ' + JSON.stringify(r)); await p.evaluate(() => document.querySelector('.ov [data-close]').click()); await p.waitForTimeout(300); }
   // सेटिंग: फोनवर दाबलेला भाग लगेच समोर, परत यादी
   if (u === 'SDPO') {
     await p.evaluate(() => navTo('set')); await p.waitForTimeout(350); await p.click('#stabs [data-v=users]'); await p.waitForTimeout(350);
     const st = await p.evaluate(() => ({ y: document.querySelector('#sbody .card').getBoundingClientRect().top, m: !!document.getElementById('stabs').offsetParent, t: document.querySelector('#sbody').textContent.includes('यूजर') })); ok(st.t && (desk ? st.m : !st.m && st.y < 260), 'सेटिंग भाग समोर ' + Math.round(st.y));
+    if (desk) ok(await p.evaluate(() => { const a = document.getElementById('stabs').getBoundingClientRect(), b = document.getElementById('sbody').getBoundingClientRect(); return document.querySelectorAll('#main .pst').length === 1 && a.right < b.left && Math.abs(a.top - b.top) < 40; }), 'सेटिंग: डावीकडे यादी, उजवीकडे भाग');
     if (!desk) { await p.click('.stb button'); await p.waitForTimeout(300); ok(await p.evaluate(() => !!document.getElementById('stabs').offsetParent && !document.querySelector('#sbody').offsetParent), 'सर्व सेटिंग परत'); await p.evaluate(() => { SET_TAB = 'backup'; navTo('set'); }); await p.waitForTimeout(300); ok(await p.evaluate(() => /बॅकअप/.test(document.querySelector('.stb').textContent)), 'दुसऱ्या पानावरून थेट भाग'); }
   }
   // यादीतून गुन्हा, back
