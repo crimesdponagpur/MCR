@@ -60,13 +60,30 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log((c ? '✓ ' : '�
     }
   }
   if (!ONLY || ONLY === 'new' || ONLY === 'head') { // कलमावरून हेड ओळखले नाही: हेडचा रकाना दिसतो, निवडल्यावर जतन होते (16.2.1 मध्ये सर्व्हर "प्रधान शीर्ष भरा" म्हणून अडवत होता)
-    let n = 9010; for (const kal of ['142 महाराष्ट्र पोलिस कायदा', '142 महाराष्ट्र पोलीस कायदा', '122 महाराष्ट्र पोलीस कायदा', '9 महा पशु संर्वधन कायदा', '5 नमुना कायदा 2020', '65(ई) मदाका', '3, 181 मोवाका', '303(2) बीएनएस', '999 बीएनएस']) {
+    let n = 9010; for (const kal of ['142 महाराष्ट्र पोलिस कायदा', '142 महाराष्ट्र पोलीस कायदा', '122 महाराष्ट्र पोलीस कायदा', '9 महा पशु संर्वधन कायदा', '5 नमुना कायदा 2020', '135 भावीका', '27 एनडीपिएस ऑक्ट', '66(ड) माहीती तंत्रज्ञान अधी', '11(1) प्रा. नि. वा. का. 1960', '3, 7 जीवनावश्यक वस्तू कायदा', '65(ई) मदाका', '3, 181 मोवाका', '303(2) बीएनएस', '999 बीएनएस']) {
       n++; await p.evaluate(() => editForm(null)); await wait(500); if (U === 'SDPO') await p.selectOption('#wz_ps', 'BELA'); await p.fill('#wz_cr', String(n)); await p.fill('#wz_kman', kal); await press('#wz_kadd'); await date('wz_dt'); await p.selectOption('#wz_pl', { index: 1 }); await press('#wz_st [data-v=A]'); await p.selectOption('#wz_io', { index: 1 }); await wait(250);
       const vis = await p.locator('#wz_ph').isVisible(); if (vis) { await press('#wz_next'); await wait(400); const t = await p.evaluate(() => document.getElementById('toast').textContent); if (!/हेड/.test(t)) ok(false, kal + ': हेड बाकी सांगितले नाही: ' + t); await p.selectOption('#wz_ph', { index: 1 }); await wait(250); }
       for (const l of [1, 2, 3]) if (await p.evaluate(l => { const s = document.getElementById('wz_s' + l); return !!(s && s.offsetParent && !s.value); }, l)) await p.selectOption('#wz_s' + l, { index: 1 });
       if (vis && process.env.SHOT) await p.screenshot({ path: process.env.SHOT + n + '.png' });
       await job('कलम ' + kal + (vis ? ' (हेड निवडून)' : ' (हेड आपोआप)'), 'act:save', () => press('#wz_next'), [n => { const o = ROWS.filter(o => +o.crno === n)[0]; return !!o && !!o.head && (!/पोल/.test(o.kalam) || o.head === 'BP ACT') || 'हेड: ' + (o && o.head); }, n]);
     }
+  }
+  if (!ONLY || ONLY === 'new' || ONLY === 'klaw') { // मूळ यादीतील प्रत्येक कायद्याचे प्रत्येक कलम फॉर्ममध्ये निवडून: कायदा ओळखला, चिप आली, हेड आपोआप किंवा रकाना दिसतो
+    const r = await p.evaluate(() => {
+      const bad = [], $ = i => document.getElementById('wz_' + i), set = (e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }; let n = 0, auto = 0; editForm(null);
+      KLAW.forEach(L => {
+        if (/[\d()]/.test(L.n) || klawOf(L.n) !== L) bad.push('नाव ' + L.n); if (L.h && !canonHead(L.h)) bad.push('हेड ' + L.h);
+        const o = [...$('act').options].filter(o => o.textContent === L.n); if (o.length !== 1) return bad.push('यादीत नाही ' + L.n);
+        const seen = {}; L.s.forEach(x => {
+          n++; const k = x[0].replace(/\s/g, ''); if (seen[k]) bad.push('दोनदा ' + L.n + ' ' + k); seen[k] = 1;
+          const A = kalamActs(x[0] + ' ' + L.n); if (A.length !== 1 || A[0].code !== L.c) bad.push('ओळख ' + x[0] + ' ' + L.n);
+          set($('act'), o[0].value); set($('sec'), x[0]);
+          const c = [...$('chips').querySelectorAll('button')], auto1 = $('gPh').hidden; if (c.length !== 1) bad.push('चिप ' + x[0] + ' ' + L.n + ' ' + c.length); if (auto1) auto++; else if ($('ph').options.length < 3) bad.push('हेड रकाना ' + L.n);
+          if (L.h && !auto1) bad.push('हेड आपोआप नाही ' + L.n); if (c[0]) c[0].click();
+        });
+      }); return { n, auto, a: KLAW.length, bad };
+    });
+    ok(!r.bad.length && r.a > 40 && r.n > 600, 'कायदा → कलम यादी: ' + r.a + ' कायदे, ' + r.n + ' कलमे, हेड आपोआप ' + r.auto + ' ' + r.bad.slice(0, 12).join(' ; ')); await shut();
   }
   if (!ONLY || ONLY === 'new' || ONLY === 'head') { // सेटिंगमध्ये जोडलेले कलम यादीतून निवडून
     await p.evaluate(() => { D.kalams = D.kalams.concat(['142 महाराष्ट्र पोलिस कायदा']); editForm(null); }); await wait(500); if (U === 'SDPO') await p.selectOption('#wz_ps', 'BELA');
