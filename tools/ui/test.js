@@ -19,6 +19,19 @@ async function run(b, u, desk) {
   for (const v of ['list:all', 'list:marg', 'list:cc', 'list:disp', 'newe', 'reports', 'today', 'act', 'health', 'nta', 'pmore'].concat(u === 'SDPO' ? ['set'] : ['npv'])) {
     await p.evaluate(v => navTo(v), v); await p.waitForTimeout(350); const n = await p.evaluate(() => document.getElementById('main').textContent.trim().length); if (n < 30) ok(false, v + ' रिकामे'); await fit(v);
   }
+  // नवीन नोंदी: पो.स्टे., हेड आणि यादीचे आकडे मूळ नोंदींवरून पुन्हा मोजून
+  await p.evaluate(() => { neDefSet(); navTo('newe'); }); await p.waitForTimeout(400);
+  const nx = async () => p.evaluate(() => {
+    const raw = D.rows.map(r => Object.fromEntries(D.cols.map((c, i) => [c, r[i]]))).filter(r => { const o = byId(r.id); return o && !r.deleted && entryDate(o) && String(r.date).slice(0, 10) >= NE.from && String(r.date).slice(0, 10) <= NE.to; }), bad = [];
+    document.querySelectorAll('[data-x]').forEach(b => { const [ps, a, hk] = b.dataset.x.split('¦'), n = raw.filter(r => (!ps || r.ps === ps) && (a === 'm') === (r.type === 'AD') && (!hk || byId(r.id).hk === hk)).length; if (n !== +b.textContent.replace(/,/g, '')) bad.push(b.dataset.x + ' ' + b.textContent + '≠' + n); });
+    return { bad, cells: document.querySelectorAll('[data-x]').length, list: +document.querySelector('.nxi h3 b').textContent.replace(/,/g, ''), on: +(document.querySelector('.nxt .on') || { textContent: '-1' }).textContent.replace(/,/g, ''), rows: newRows().length, card: document.querySelectorAll('.nxr [data-id]').length, top: Math.round(document.querySelector('.nxr [data-id]').getBoundingClientRect().top + scrollY) };
+  });
+  let x = await nx(); ok(!x.bad.length && x.cells > 6 && x.list === x.rows && x.on === x.rows, 'नवीन नोंदी: ' + x.cells + ' आकडे बरोबर, यादी ' + x.list + ' ' + x.bad.slice(0, 3)); if (!desk) ok(x.top < 760, 'यादी पहिल्याच पानावर दिसते (' + x.top + ')');
+  await p.click('.nxh tr:nth-child(2) td:last-child button'); await p.waitForTimeout(300); x = await nx(); ok(!x.bad.length && x.on === x.list && x.list === x.rows, 'हेड दाबल्यावर यादी ' + x.list + ' = आकडा'); await p.click('.nxx'); await p.waitForTimeout(300);
+  await p.click('.nxb.m td:last-child button'); await p.waitForTimeout(300); x = await nx(); ok(!x.bad.length && x.on === x.list, 'मर्ग दाबल्यावर ' + x.list); await fit('नवीन नोंदी मर्ग'); await p.click('.nxb.g td:last-child button'); await p.waitForTimeout(300);
+  await p.click('.fsf'); await p.waitForTimeout(300); await p.selectOption('.fsx [data-nf=type]', 'SLL'); await p.waitForTimeout(400); x = await nx(); ok(await p.evaluate(() => !!document.querySelector('.fsx [data-nf=type]') && NE.type === 'SLL') && x.list === x.rows, 'फिल्टर शीट उघडी राहते, यादी ' + x.list);
+  await p.goBack(); await p.waitForTimeout(500); ok(await p.evaluate(() => !document.querySelector('.ov') && VIEW === 'newe'), 'back ने फिल्टर बंद'); await p.click('.fsf'); await p.waitForTimeout(300); await p.click('.ltdlg [data-lc]'); await p.waitForTimeout(300); ok(await p.evaluate(() => !NE.type && !!document.querySelector('.fsx select')), 'सर्व काढा'); await p.click('.ltdlg [data-lg]'); await p.waitForTimeout(300);
+  await p.click('[data-pr=m1]'); await p.waitForTimeout(400); ok(await p.evaluate(() => NE.from === monthStart(-1) && document.querySelector('[data-pr=m1]').classList.contains('on')), 'मागील महिना'); await p.evaluate(() => { neDefSet(); NE.type = ''; });
   // यादीतून गुन्हा, back
   await p.evaluate(() => navTo('list:all')); await p.waitForTimeout(500); await p.evaluate(() => detail(ROWS.filter(o => !o.del && !o.ad && o.status === 'IO')[0])); await p.waitForTimeout(500);
   ok(await p.evaluate(() => !!document.querySelector('.ov')), 'गुन्हा उघडतो'); await p.goBack(); await p.waitForTimeout(600); ok(await p.evaluate(() => !document.querySelector('.ov') && VIEW === 'list'), 'back ने गुन्हा बंद, यादी तशीच');
