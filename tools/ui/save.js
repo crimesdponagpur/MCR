@@ -59,6 +59,22 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log((c ? '✓ ' : '�
       await job('नवीन ' + (g === 'CR' ? 'गुन्हा' : 'मर्ग') + ' जतन', 'act:save', () => press('#wz_next'), [n => ROWS.filter(o => +o.crno === n).length === 1 && !document.querySelector('.wz') || 'नोंद यादीत नाही', g === 'CR' ? 9001 : 9002]);
     }
   }
+  if (!ONLY || ONLY === 'new' || ONLY === 'head') { // कलमावरून हेड ओळखले नाही: हेडचा रकाना दिसतो, निवडल्यावर जतन होते (16.2.1 मध्ये सर्व्हर "प्रधान शीर्ष भरा" म्हणून अडवत होता)
+    let n = 9010; for (const kal of ['142 महाराष्ट्र पोलिस कायदा', '142 महाराष्ट्र पोलीस कायदा', '122 महाराष्ट्र पोलीस कायदा', '9 महा पशु संर्वधन कायदा', '5 नमुना कायदा 2020', '65(ई) मदाका', '3, 181 मोवाका', '303(2) बीएनएस', '999 बीएनएस']) {
+      n++; await p.evaluate(() => editForm(null)); await wait(500); if (U === 'SDPO') await p.selectOption('#wz_ps', 'BELA'); await p.fill('#wz_cr', String(n)); await p.fill('#wz_kman', kal); await press('#wz_kadd'); await date('wz_dt'); await p.selectOption('#wz_pl', { index: 1 }); await press('#wz_st [data-v=A]'); await p.selectOption('#wz_io', { index: 1 }); await wait(250);
+      const vis = await p.locator('#wz_ph').isVisible(); if (vis) { await press('#wz_next'); await wait(400); const t = await p.evaluate(() => document.getElementById('toast').textContent); if (!/हेड/.test(t)) ok(false, kal + ': हेड बाकी सांगितले नाही: ' + t); await p.selectOption('#wz_ph', { index: 1 }); await wait(250); }
+      for (const l of [1, 2, 3]) if (await p.evaluate(l => { const s = document.getElementById('wz_s' + l); return !!(s && s.offsetParent && !s.value); }, l)) await p.selectOption('#wz_s' + l, { index: 1 });
+      if (vis && process.env.SHOT) await p.screenshot({ path: process.env.SHOT + n + '.png' });
+      await job('कलम ' + kal + (vis ? ' (हेड निवडून)' : ' (हेड आपोआप)'), 'act:save', () => press('#wz_next'), [n => { const o = ROWS.filter(o => +o.crno === n)[0]; return !!o && !!o.head && (!/पोल/.test(o.kalam) || o.head === 'BP ACT') || 'हेड: ' + (o && o.head); }, n]);
+    }
+  }
+  if (!ONLY || ONLY === 'new' || ONLY === 'head') { // सेटिंगमध्ये जोडलेले कलम यादीतून निवडून
+    await p.evaluate(() => { D.kalams = D.kalams.concat(['142 महाराष्ट्र पोलिस कायदा']); editForm(null); }); await wait(500); if (U === 'SDPO') await p.selectOption('#wz_ps', 'BELA');
+    await p.fill('#wz_cr', '9030'); await p.selectOption('#wz_act', { label: await p.evaluate(() => [...document.getElementById('wz_act').options].map(o => o.textContent).filter(t => /पोल/.test(t))[0] || 'नाही') }); await wait(200); await p.selectOption('#wz_sec', { label: await p.evaluate(() => [...document.getElementById('wz_sec').options].map(o => o.textContent).filter(t => /142/.test(t))[0] || 'नाही') }); await wait(300);
+    if (!await p.locator('#wz_chips *').count()) await press('#wz_kadd'); await date('wz_dt'); await p.selectOption('#wz_pl', { index: 1 }); await press('#wz_st [data-v=A]'); await p.selectOption('#wz_io', { index: 1 }); await wait(250);
+    for (const l of [1, 2, 3]) if (await p.evaluate(l => { const s = document.getElementById('wz_s' + l); return !!(s && s.offsetParent && !s.value); }, l)) await p.selectOption('#wz_s' + l, { index: 1 });
+    await job('सेटिंगमधील कलम 142 यादीतून', 'act:save', () => press('#wz_next'), [() => { const o = ROWS.filter(o => +o.crno === 9030)[0]; return !!o && o.head === 'BP ACT' || (o && o.head + ' ' + o.kalam); }]);
+  }
   if (!ONLY || ONLY === 'case') {
     const kinds = { IO: o => !o.ad && o.status === 'IO', CC: o => !o.ad && o.status === 'CC', CLOSED: o => !o.ad && o.status === 'CLOSED' && o.closeType !== 'AD_CONV', AD: o => o.ad && o.status === 'IO' };
     const open = async (k, n) => { await shut(); await p.evaluate(([f, n]) => { const g = new Function('return ' + f)(), L = ROWS.filter(o => !o.del && g(o) && (can('all') || o.ps === D.ps)); navTo('home'); detail(L[n % L.length]); }, [kinds[k].toString(), n]); await wait(650); };
