@@ -32,6 +32,30 @@ async function run(b, u, desk) {
   await p.click('.fsf'); await p.waitForTimeout(300); await p.selectOption('.fsx [data-nf=type]', 'SLL'); await p.waitForTimeout(400); x = await nx(); ok(await p.evaluate(() => !!document.querySelector('.fsx [data-nf=type]') && NE.type === 'SLL') && x.list === x.rows, 'फिल्टर शीट उघडी राहते, यादी ' + x.list);
   await p.goBack(); await p.waitForTimeout(500); ok(await p.evaluate(() => !document.querySelector('.ov') && VIEW === 'newe'), 'back ने फिल्टर बंद'); await p.click('.fsf'); await p.waitForTimeout(300); await p.click('.ltdlg [data-lc]'); await p.waitForTimeout(300); ok(await p.evaluate(() => !NE.type && !!document.querySelector('.fsx select')), 'सर्व काढा'); await p.click('.ltdlg [data-lg]'); await p.waitForTimeout(300);
   await p.click('[data-pr=m1]'); await p.waitForTimeout(400); ok(await p.evaluate(() => NE.from === monthStart(-1) && document.querySelector('[data-pr=m1]').classList.contains('on')), 'मागील महिना'); await p.evaluate(() => { neDefSet(); NE.type = ''; });
+  // प्रत्येक पान: नाव दिसते; फोनवर कोणताही तक्ता उजवीकडे कापला जात नाही (RDP, Noting व MCR रजिस्टर हे छापील नमुने वगळून)
+  for (const v of ['today', 'health', 'act', 'res', 'elec', 'npv', 'plq', 'nt', 'ntd'].concat(u === 'SDPO' ? ['ntr', 'ntm', 'r:io', 'r:hd', 'r:bh', 'r:dis'] : ['nta'])) {
+    await p.evaluate(v => { if (v[1] === ':') { navTo('reports'); rpFull(v.slice(2)); } else navTo(v); }, v); await p.waitForTimeout(450); await fit('पान ' + v);
+    const w = await p.evaluate(([v, desk]) => ({ t: desk ? !!document.querySelector('#main .pst, #main .hh') : true, c: desk || v === 'nt' || v === 'ntm' ? [] : [...document.querySelectorAll('#main .tw')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 2).map(e => e.clientWidth + '/' + e.scrollWidth) }), [v, desk]);
+    if (!w.t || w.c.length) ok(false, v + ': ' + (w.t ? 'तक्ता कापला ' + w.c : 'पानाचे नाव नाही'));
+  }
+  // रोजचे बदल: आकडे मूळ नोंदींवरून
+  await p.evaluate(() => { DS.days = 30; navTo('act'); }); await p.waitForTimeout(400);
+  const av = await p.evaluate(() => { const T = [...document.querySelector('#main table').rows].map(r => [...r.cells].map(c => c.textContent.trim())), P = myPs(), f = new Date(D.today); f.setDate(f.getDate() - 29); const from = f.toISOString().slice(0, 10), flip = T[1][0] === 'नवीन', bad = []; const K = flip ? T.slice(1).map(r => r[0]) : T[0].slice(1);
+    K.forEach((k, i) => P.forEach((q, j) => { const n = LOG.filter(l => String(l[0]).slice(0, 10) >= from && l[2] === q && l[4] === k).length, x = flip ? T[i + 1][j + 1] : T[j + 1][i + 1]; if ((x === '·' ? 0 : +x) !== n) bad.push(k + q); })); return { flip, n: K.length * P.length, bad }; });
+  ok(!av.bad.length && av.n >= 8 && av.flip === !desk, 'रोजचे बदल: ' + av.n + ' आकडे बरोबर ' + av.bad.slice(0, 3));
+  // मासिक अहवाल: फोनवर पो.स्टे. वर; आकडे थेट नोंदींवरून
+  await p.evaluate(() => monthDlg()); await p.waitForTimeout(350);
+  const mv = await p.evaluate(() => { const T = [...document.querySelector('.ov [data-out] table').rows].map(r => [...r.cells].map(c => c.textContent.trim())), flip = T[1][0] !== psName(myPs()[0]), m = D.today.slice(0, 7), bad = []; myPs().forEach((q, j) => [['नवीन दाखल', o => !o.ad], ['मर्ग दाखल', o => o.ad]].forEach(z => { const n = ROWS.filter(o => o.ps === q && !o.del && o.date.slice(0, 7) === m && z[1](o)).length, x = flip ? T.find(r => r[0] === z[0])[j + 1] : T[j + 1][T[0].indexOf(z[0])]; if (+x !== n) bad.push(z[0] + q + x + '/' + n); })); const w = document.querySelector('.ov [data-out] .tw'); return { flip, bad, cut: w.scrollWidth > w.clientWidth + 2 }; });
+  ok(!mv.bad.length && mv.flip === !desk && (desk || !mv.cut), 'मासिक अहवाल ' + mv.bad); await p.evaluate(() => document.querySelector('.ov [data-close]').click()); await p.waitForTimeout(300);
+  // निपटारा भरा: फोनवरही सर्व रकाने भरता येतात व जतन राहतात
+  await p.evaluate(() => { NPV.rows = [npvBlank()]; NPV.chk = null; navTo('npv'); }); await p.waitForTimeout(400); await p.fill('#npB [data-k=cr]', '5'); await p.fill('#npB [data-k=no]', '77'); await p.fill('#npB [data-k=acc]', '2'); await p.selectOption('#npB [data-k=code]', 'CC'); await p.click('#npAdd'); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => NPV.rows.length === 2 && NPV.rows[0].cr === '5' && NPV.rows[0].no === '77' && NPV.rows[0].acc === '2' && NPV.rows[0].code === 'CC' && document.querySelectorAll('#npB tr').length === 2), 'निपटारा ओळ भरली'); await p.evaluate(() => { NPV.rows = [npvBlank()]; npvStore(); });
+  // सेटिंग: फोनवर दाबलेला भाग लगेच समोर, परत यादी
+  if (u === 'SDPO') {
+    await p.evaluate(() => navTo('set')); await p.waitForTimeout(350); await p.click('#stabs [data-v=users]'); await p.waitForTimeout(350);
+    const st = await p.evaluate(() => ({ y: document.querySelector('#sbody .card').getBoundingClientRect().top, m: !!document.getElementById('stabs').offsetParent, t: document.querySelector('#sbody').textContent.includes('यूजर') })); ok(st.t && (desk ? st.m : !st.m && st.y < 260), 'सेटिंग भाग समोर ' + Math.round(st.y));
+    if (!desk) { await p.click('.stb button'); await p.waitForTimeout(300); ok(await p.evaluate(() => !!document.getElementById('stabs').offsetParent && !document.querySelector('#sbody').offsetParent), 'सर्व सेटिंग परत'); await p.evaluate(() => { SET_TAB = 'backup'; navTo('set'); }); await p.waitForTimeout(300); ok(await p.evaluate(() => /बॅकअप/.test(document.querySelector('.stb').textContent)), 'दुसऱ्या पानावरून थेट भाग'); }
+  }
   // यादीतून गुन्हा, back
   await p.evaluate(() => navTo('list:all')); await p.waitForTimeout(500); await p.evaluate(() => detail(ROWS.filter(o => !o.del && !o.ad && o.status === 'IO')[0])); await p.waitForTimeout(500);
   ok(await p.evaluate(() => !!document.querySelector('.ov')), 'गुन्हा उघडतो'); await p.goBack(); await p.waitForTimeout(600); ok(await p.evaluate(() => !document.querySelector('.ov') && VIEW === 'list'), 'back ने गुन्हा बंद, यादी तशीच');
