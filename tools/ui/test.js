@@ -79,6 +79,19 @@ async function run(b, u, desk) {
       const same = before === JSON.stringify(NT.list.map(i => [i.sh1, i.act])), over = document.documentElement.scrollWidth > innerWidth + 1; NT.list = L0; NT.ev = E0; P1.s = 0; navTo('home'); return { fx, bad, n, chips, rows, same, over }; });
     ok(pv.fx === '9101:A.20A.1.1::1,9102:A.20A.8::,9104::IPC:' && !pv.bad && pv.n > 10 && pv.chips > 6 && pv.rows === 4 && pv.same && !pv.over, 'दाखल गुन्हे तक्ता ' + JSON.stringify(pv));
   }
+  // v16.4.1 तक्त्यातील अप. क्र. → तोच गुन्हा मंजुरीच्या पानावर → परत त्याच ठिकाणी (Noting पान व अहवाल दोन्हीतून); काही जतन होत नाही
+  if (u === 'SDPO') {
+    const ap = await p.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), out = [], L0 = NT.list, H = 'A.20 Kidnapping and Abduction', s1 = 'A.20A.8 Other Kidnapping & Abducion', s2 = 'A.20B.1 Woman';
+      NT.list = [Object.assign(ntItem('IPC|BORI|2026|9201', 'IPC', { id: 'q9201', acc: 'अज्ञात' }, null), { ps: 'BORI', year: 2026, cr: 9201, sec: '140(3) बीएनएस', date: NT.ym + '-02', act: 'BNS', ok: true, det: '', head: H, sh1: s1, sh2: s2, sh3: '', nc: { det: '', head: H, sh1: s1, sh2: s2 } })];
+      const P0 = ntPrep; ntPrep = () => {}; const Y0 = NDR.ym; NDR.ym = NT.ym; NDR.ps = '';
+      for (const o of [() => { P1.s = 2; navTo('nt'); }, () => { navTo('reports'); RP.pg = 'p1'; render(); }]) {
+        o(); await W(700); const kp = [...document.querySelectorAll('.p1-k small')]; if (!kp.length || kp.some(x => !x.offsetParent)) out.push('आकड्यांचा चौकोन रिकामा'); const v = VIEW, pg = RP.pg, c = document.querySelector('[data-ap]'); if (!c) { out.push('chip नाही ' + v); continue; } c.click(); await W(400);
+        const row = [...document.querySelectorAll('.nt-tbl [data-edit]')].map(b => b.dataset.edit).join(), ok = VIEW === 'nta' && row === 'IPC|BORI|2026|9201' && !!document.querySelector('.k1b') && document.documentElement.scrollWidth <= innerWidth + 1;
+        document.querySelector('.k1b [data-b]').click(); await W(700); out.push([ok, VIEW === v && RP.pg === pg, !NT.k1, !!document.querySelector('.pv-c.hit')].join());
+      }
+      ntPrep = P0; NDR.ym = Y0; NT.list = L0; P1.s = 0; navTo('home'); return out; });
+    ok(ap.length === 2 && ap.every(x => x === 'true,true,true,true'), 'अप. क्र. वरून मंजुरीचे पान व परत ' + JSON.stringify(ap));
+  }
   // v16.3.1 मंजुरीतील सूचना: 140(3) = A.20A.8; "भादवि" लिहिलेला गुन्हा = IPC; मंजूर गुन्हा तसाच
   const sg = await p.evaluate(() => { const A = s => ntAct0('IPC', '2026-12-17', s), I = (sec, c) => { const it = ntItem('IPC|BORI|2026|9001', 'IPC', null, Object.assign({ ps: 'BORI', year: '2026', cr: '9001', sec, date: '2026-12-17' }, c)); ntAutoSh(it, false); return [it.act, it.sh1].join('~'); };
     return { a: [A('420,465 भादवि'), A('420 भा.द.वि.'), A('379 भादंवि'), A('420 IPC'), A('303(2) बीएनएस'), A('303(2) BNS सहकलम 420 भादवि'), A('कलम 303(2) भान्यास'), A(''), ntAct0('IPC', '2023-01-01', ''), ntAct0('SLL', '2026-12-17', '420 भादवि')].join(), k: I('140(3) बीएनएस', {}), o: I('137(2) बीएनएस', {}), f: I('420 भादवि', { act: 'BNS' }), ok: I('140(3) बीएनएस', { ok: '1', act: 'BNS', head: 'A.20 Kidnapping and Abduction', sh1: 'A.20A.1.2 Other Kidnapping' }), ok2: I('420 भादवि', { ok: '1', act: 'BNS', head: 'E.46 Forgery, Cheating & Fraud' }) }; });
