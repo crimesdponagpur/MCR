@@ -92,6 +92,16 @@ async function run(b, u, desk) {
       ntPrep = P0; NDR.ym = Y0; NT.list = L0; P1.s = 0; navTo('home'); return out; });
     ok(ap.length === 2 && ap.every(x => x === 'true,true,true,true'), 'अप. क्र. वरून मंजुरीचे पान व परत ' + JSON.stringify(ap));
   }
+  // v16.4.2 अहवाल पान: 5 महत्त्वाचे अहवाल ठरलेल्या क्रमाने; थेट Excel = अहवाल उघडून काढलेली Excel (सर्व पाने, सर्व ओळी); बाकी एकही अहवाल हरवलेला नाही
+  if (u === 'SDPO') {
+    const rx = await p.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), wf = XLSX.writeFile, out = []; let got = null; XLSX.writeFile = (wb, fn) => { got = fn + JSON.stringify(wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1 }))); };
+      const wait = async () => { for (let i = 0; i < 50 && !got; i++) await W(100); const g = got; got = null; return g; };
+      for (const sc of ['', 'BORI']) { DS.scope = sc; RP.pg = ''; navTo('reports'); RP.per = NDR.per = RP.dper = 'y'; NT.d = null; await W(300);
+        for (const k of ['p1', 'rdp', 'rg', 'all', 'dis']) { const b = document.querySelector('[data-rx=' + k + ']'); b.click(); const a = await wait(), kept = RP.per === 'y'; RP.per = NDR.per = RP.dper = 'm'; RG.tab = 'nI'; rpGet(k).querySelector('#' + RPK_B[k]).onclick(); const c = await wait(); RP.per = NDR.per = RP.dper = 'y'; if (!a || a !== c || !kept || b.disabled || VIEW !== 'reports') out.push(sc + k); } }
+      XLSX.writeFile = wf; DS.scope = ''; RP.per = NDR.per = RP.dper = 'm'; navTo('reports'); await W(200);
+      const o = [...document.querySelectorAll('.rpk [data-rp]')].map(b => b.dataset.rp).join(), all = [...document.querySelectorAll('#main [data-rp]')].map(b => b.dataset.rp).sort().join(), ot = document.querySelectorAll('#main [data-ot]').length, on = [...rpGet('ot').querySelectorAll('.rep .card button')].length; navTo('home'); return { out, o, all, ot, on }; });
+    ok(!rx.out.length && rx.o === 'p1,rdp,rg,all,dis' && rx.all === 'all,bh,dis,hd,io,kl,p1,rdp,rg' && rx.ot === rx.on && rx.ot >= 9, 'महत्त्वाचे अहवाल व थेट Excel ' + JSON.stringify(rx));
+  }
   // v16.3.1 मंजुरीतील सूचना: 140(3) = A.20A.8; "भादवि" लिहिलेला गुन्हा = IPC; मंजूर गुन्हा तसाच
   const sg = await p.evaluate(() => { const A = s => ntAct0('IPC', '2026-12-17', s), I = (sec, c) => { const it = ntItem('IPC|BORI|2026|9001', 'IPC', null, Object.assign({ ps: 'BORI', year: '2026', cr: '9001', sec, date: '2026-12-17' }, c)); ntAutoSh(it, false); return [it.act, it.sh1].join('~'); };
     return { a: [A('420,465 भादवि'), A('420 भा.द.वि.'), A('379 भादंवि'), A('420 IPC'), A('303(2) बीएनएस'), A('303(2) BNS सहकलम 420 भादवि'), A('कलम 303(2) भान्यास'), A(''), ntAct0('IPC', '2023-01-01', ''), ntAct0('SLL', '2026-12-17', '420 भादवि')].join(), k: I('140(3) बीएनएस', {}), o: I('137(2) बीएनएस', {}), f: I('420 भादवि', { act: 'BNS' }), ok: I('140(3) बीएनएस', { ok: '1', act: 'BNS', head: 'A.20 Kidnapping and Abduction', sh1: 'A.20A.1.2 Other Kidnapping' }), ok2: I('420 भादवि', { ok: '1', act: 'BNS', head: 'E.46 Forgery, Cheating & Fraud' }) }; });
