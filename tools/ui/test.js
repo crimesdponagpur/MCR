@@ -19,6 +19,17 @@ async function run(b, u, desk) {
   for (const v of ['list:all', 'list:marg', 'list:cc', 'list:disp', 'newe', 'reports', 'today', 'act', 'health', 'nta', 'pmore'].concat(u === 'SDPO' ? ['set'] : ['npv'])) {
     await p.evaluate(v => navTo(v), v); await p.waitForTimeout(350); const n = await p.evaluate(() => document.getElementById('main').textContent.trim().length); if (n < 30) ok(false, v + ' रिकामे'); await fit(v);
   }
+  // गुन्हे रजिस्टर: आकडे मूळ नोंदींवरून पुन्हा मोजून; मर्ग वेगळे; फक्त SDPO
+  await p.evaluate(() => { navTo('reports'); rpFull('reg'); }); await p.waitForTimeout(900);
+  if (u === 'SDPO') {
+    const gr = await p.evaluate(async () => {
+      const out = [], raw = D.rows.map(r => Object.fromEntries(D.cols.map((c, i) => [c, r[i]]))).filter(r => !r.deleted), ys = [...document.querySelectorAll('[data-g=y] option')].map(o => o.value), set = (k, v) => { const e = document.querySelector('[data-g=' + k + ']'); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+      for (const y of ys) for (const m of ['', '03', '11']) for (const k of ['g', 'm']) { set('k', k); set('y', y); set('m', m); const w = raw.filter(r => (r.type === 'AD') === (k === 'm') && String(r.date).slice(0, 4) === y && (!m || String(r.date).slice(5, 7) === m)), c = w.filter(r => r.status === 'CLOSED').length, g = [...document.querySelectorAll('.grk b')].slice(0, 3).map(e => +e.textContent.replace(/,/g, '')); if (g.join() !== [w.length, w.length - c, c].join()) out.push([y, m, k, g, w.length, c]); }
+      set('k', 'g'); set('m', ''); const Y = ys.find(y => { set('y', y); return grBase().length > 20; }), a = grBase().length; document.querySelector('.grk [data-st=c]').click(); const ok2 = grRows(grBase()).every(o => o.status === 'CLOSED'); document.querySelector('.grk [data-st=""]').click(); return { out, a, ok2, Y };
+    });
+    ok(!gr.out.length && gr.a > 20 && gr.ok2, 'गुन्हे रजिस्टर: सर्व वर्षे आणि महिन्यांचे आकडे बरोबर ' + JSON.stringify(gr.out.slice(0, 2))); await fit('गुन्हे रजिस्टर');
+    await p.click(desk ? '.grt tbody tr' : '.grl button'); await p.waitForTimeout(500); ok(await p.evaluate(() => !!document.querySelector('.ov,.sdd,[class*=split]')), 'रजिस्टरमधून गुन्हा उघडतो'); await p.evaluate(() => { const x = document.querySelector('.ov [data-close]'); if (x) x.click(); });
+  } else ok(await p.evaluate(() => !document.querySelector('.grf')), 'गुन्हे रजिस्टर फक्त SDPO ला');
   // नवीन नोंदी: पो.स्टे., हेड आणि यादीचे आकडे मूळ नोंदींवरून पुन्हा मोजून
   await p.evaluate(() => { neDefSet(); navTo('newe'); }); await p.waitForTimeout(400);
   const nx = async () => p.evaluate(() => {
@@ -100,7 +111,7 @@ async function run(b, u, desk) {
         for (const k of ['p1', 'rdp', 'rg', 'all', 'dis']) { const b = document.querySelector('[data-rx=' + k + ']'); b.click(); const a = await wait(), kept = RP.per === 'y'; RP.per = NDR.per = RP.dper = 'm'; RG.tab = 'nI'; rpGet(k).querySelector('#' + RPK_B[k]).onclick(); const c = await wait(); RP.per = NDR.per = RP.dper = 'y'; if (!a || a !== c || !kept || b.disabled || VIEW !== 'reports') out.push(sc + k); } }
       XLSX.writeFile = wf; DS.scope = ''; RP.per = NDR.per = RP.dper = 'm'; navTo('reports'); await W(200);
       const o = [...document.querySelectorAll('.rpk [data-rp]')].map(b => b.dataset.rp).join(), all = [...document.querySelectorAll('#main [data-rp]')].map(b => b.dataset.rp).sort().join(), ot = document.querySelectorAll('#main [data-ot]').length, on = [...rpGet('ot').querySelectorAll('.rep .card button')].length; navTo('home'); return { out, o, all, ot, on }; });
-    ok(!rx.out.length && rx.o === 'p1,rdp,rg,all,dis' && rx.all === 'all,bh,dis,hd,io,kl,p1,rdp,rg' && rx.ot === rx.on && rx.ot >= 9, 'महत्त्वाचे अहवाल व थेट Excel ' + JSON.stringify(rx));
+    ok(!rx.out.length && rx.o === 'p1,rdp,rg,all,dis' && rx.all === 'all,bh,dis,hd,io,kl,p1,rdp,reg,rg' && rx.ot === rx.on && rx.ot >= 9, 'महत्त्वाचे अहवाल व थेट Excel ' + JSON.stringify(rx));
   }
   // v16.5 RDP: प्रत्येक आकडा = त्यावर दाबल्यावर येणाऱ्या यादीतील गुन्हे (एकही दोनदा नाही); 0 वर यादी नाही; यादी → गुन्हा → परत यादी
   const rq = await p.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), out = []; navTo('reports'); await W(250); rpOpen('rdp'); await W(400);
