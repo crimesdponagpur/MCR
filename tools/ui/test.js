@@ -22,6 +22,7 @@ async function run(b, u, desk) {
   // गुन्हे रजिस्टर: आकडे मूळ नोंदींवरून पुन्हा मोजून; मर्ग वेगळे; फक्त SDPO
   await p.evaluate(() => { navTo('reports'); rpFull('reg'); }); await p.waitForTimeout(900);
   if (u === 'SDPO') {
+    ok(await p.evaluate(() => GR.m === '' && /^\d{4} मध्ये दाखल/.test(document.querySelector('.grn').textContent)), 'गुन्हे रजिस्टर पूर्ण वर्षाने उघडते');
     const gr = await p.evaluate(async () => {
       const out = [], raw = D.rows.map(r => Object.fromEntries(D.cols.map((c, i) => [c, r[i]]))).filter(r => !r.deleted), ys = [...document.querySelectorAll('[data-g=y] option')].map(o => o.value), set = (k, v) => { const e = document.querySelector('[data-g=' + k + ']'); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
       for (const y of ys) for (const m of ['', '03', '11']) for (const k of ['g', 'm']) { set('k', k); set('y', y); set('m', m); const w = raw.filter(r => (r.type === 'AD') === (k === 'm') && String(r.date).slice(0, 4) === y && (!m || String(r.date).slice(5, 7) === m)), c = w.filter(r => r.status === 'CLOSED').length, nk = w.filter(r => r.nikal).length, g = ['', 'c', 'p'].concat(k === 'g' ? ['n'] : []).map(x => +document.querySelector('.grk [data-st="' + x + '"] b').textContent.replace(/,/g, '')), q = [...document.querySelectorAll('.grk button')].map(e => e.dataset.st).join(); if (g.join() !== [w.length, c, w.length - c].concat(k === 'g' ? [nk] : []).join() || q !== (k === 'g' ? ',d,c,p,n' : ',c,p')) out.push([y, m, k, g, w.length, c]); }
